@@ -90,6 +90,28 @@ export function GarageSidebar() {
             </Link>
           );
         })}
+
+        <div className="pt-4 pb-1.5 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          관리
+        </div>
+
+        <Link
+          href="/members"
+          className={cn(
+            "flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
+            pathname === "/members"
+              ? "bg-indigo-50 text-indigo-700 font-semibold ring-1 ring-indigo-200/80"
+              : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+          )}
+        >
+          <span className="flex items-center gap-3">
+            <span>👥</span>
+            <span>친구 승인 관리</span>
+          </span>
+          {pathname === "/members" && (
+            <span className="h-2 w-2 rounded-full bg-indigo-500" />
+          )}
+        </Link>
       </nav>
 
       <div className="p-4 pb-14 border-t border-sidebar-border space-y-3">
@@ -181,6 +203,17 @@ export function GarageMobileHeader() {
             </Link>
           );
         })}
+        <Link
+          href="/members"
+          className={cn(
+            "shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
+            pathname === "/members"
+              ? "bg-indigo-600 text-white"
+              : "bg-slate-100 text-slate-600"
+          )}
+        >
+          👥 친구 승인
+        </Link>
       </nav>
     </header>
   );

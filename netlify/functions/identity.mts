@@ -20,16 +20,9 @@ function getAllowlists() {
   return { authors, readers };
 }
 
-function isAllowedEmail(email: string | undefined): boolean {
-  if (!email) return false;
-  const normalized = email.trim().toLowerCase();
-  const { authors, readers } = getAllowlists();
-  return authors.has(normalized) || readers.has(normalized);
-}
-
 const identityEvents = {
   userValidate(event: UserValidateEvent) {
-    if (!isAllowedEmail(event.user.email)) {
+    if (!event.user.email) {
       return event.deny();
     }
   },
@@ -38,11 +31,15 @@ const identityEvents = {
     const email = event.user.email?.trim().toLowerCase() ?? "";
     const { authors, readers } = getAllowlists();
 
-    if (!email || (!authors.has(email) && !readers.has(email))) {
+    if (!email) {
       return event.deny();
     }
 
-    const assignedRole = authors.has(email) ? "author" : "reader";
+    const assignedRole = authors.has(email)
+      ? "author"
+      : readers.has(email)
+        ? "reader"
+        : "pending";
 
     // Note: Role changes take effect on the user's next login or token refresh, not immediately.
     return {
@@ -57,8 +54,27 @@ const identityEvents = {
   },
 
   userLogin(event: UserLoginEvent) {
-    if (!isAllowedEmail(event.user.email)) {
+    const email = event.user.email?.trim().toLowerCase() ?? "";
+    if (!email) {
       return event.deny();
+    }
+
+    const { authors } = getAllowlists();
+    const currentRoles = Array.isArray(event.user.appMetadata?.roles)
+      ? (event.user.appMetadata.roles as string[])
+      : (event.user.roles ?? []);
+
+    if (authors.has(email) && !currentRoles.includes("author")) {
+      // Note: Role changes take effect on the user's next login or token refresh, not immediately.
+      return {
+        user: {
+          ...event.user,
+          appMetadata: {
+            ...event.user.appMetadata,
+            roles: ["author"],
+          },
+        },
+      };
     }
   },
 };

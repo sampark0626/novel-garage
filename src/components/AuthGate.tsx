@@ -1,6 +1,14 @@
 "use client";
 
-import { AlertCircle, BookOpen, Lock, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
+import {
+  AlertCircle,
+  BookOpen,
+  Clock,
+  Lock,
+  LogOut,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
@@ -40,12 +48,13 @@ export function AuthGate({ requireRole, children }: AuthGateProps) {
   const [invitePassword, setInvitePassword] = useState("");
   const [inviteSubmitting, setInviteSubmitting] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   if (isLocalDev) {
     return (
       <>
         <div className="border-b border-indigo-100 bg-indigo-50/70 px-4 py-1.5 text-center text-[11px] font-medium text-indigo-800">
-          🔒 로컬 개발 모드 · Netlify 배포 후 Google 로그인 + 허용 이메일 게이트가
+          🔒 로컬 개발 모드 · Netlify 배포 후 Google 로그인 + 웹앱 승인 게이트가
           동작합니다
         </div>
         {children}
@@ -156,12 +165,12 @@ export function AuthGate({ requireRole, children }: AuthGateProps) {
             </Badge>
             <CardTitle className="text-xl font-bold text-slate-900">
               {isReader
-                ? "초대받은 친구만 읽을 수 있어요"
+                ? "승인된 친구만 읽을 수 있어요"
                 : "Novel Garage 작업실 로그인"}
             </CardTitle>
             <CardDescription className="text-xs leading-relaxed text-slate-600">
               {isReader
-                ? "허용된 Google 계정으로 로그인하면 연재 소설을 바로 읽을 수 있습니다."
+                ? "Google 계정으로 로그인하면 작가가 승인한 뒤 연재 소설을 바로 읽을 수 있습니다."
                 : "작가(또는 보호자)용 Google 계정으로 로그인해 주세요."}
             </CardDescription>
           </CardHeader>
@@ -206,6 +215,69 @@ export function AuthGate({ requireRole, children }: AuthGateProps) {
   }
 
   const hasAuthorRole = user.roles.includes("author");
+  const hasReaderRole = hasAuthorRole || user.roles.includes("reader");
+
+  async function handleRefresh() {
+    setRefreshing(true);
+    try {
+      await refreshUser();
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  if (!hasReaderRole) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center p-6">
+        <Card className="w-full max-w-md rounded-3xl border border-amber-200/80 bg-white ring-0 shadow-md">
+          <CardHeader className="text-center space-y-2">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
+              <Clock className="h-6 w-6" />
+            </span>
+            <Badge className="mx-auto bg-amber-100 text-amber-800 rounded-full px-3 py-0.5 text-[11px]">
+              승인 대기 중
+            </Badge>
+            <CardTitle className="text-xl font-bold text-slate-900">
+              작가의 승인을 기다리고 있어요
+            </CardTitle>
+            <CardDescription className="text-xs leading-relaxed text-slate-600">
+              <strong className="text-slate-900">{user.email ?? user.id}</strong>{" "}
+              계정으로 정상 로그인되었습니다. 작가가 웹앱의 친구 승인 메뉴에서
+              확인 후 승인해 주면 바로 소설을 읽을 수 있습니다.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Button
+              type="button"
+              size="lg"
+              disabled={refreshing}
+              onClick={() => void handleRefresh()}
+              className="w-full h-11 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700"
+            >
+              <RefreshCw
+                className={cn("h-4 w-4", refreshing && "animate-spin")}
+              />
+              <span>{refreshing ? "확인 중..." : "승인 확인하기"}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void logout()}
+              className="w-full h-10 rounded-xl text-xs font-semibold text-slate-600"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>다른 계정으로 로그인 (로그아웃)</span>
+            </Button>
+            <p className="text-[11px] text-center text-slate-400">
+              역할(승인) 변경은 다음 로그인 또는 승인 확인하기(세션 새로고침) 후
+              반영됩니다.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   if (requireRole === "author" && !hasAuthorRole) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center p-6">
@@ -239,10 +311,13 @@ export function AuthGate({ requireRole, children }: AuthGateProps) {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => void refreshUser()}
+                disabled={refreshing}
+                onClick={() => void handleRefresh()}
                 className="h-10 rounded-xl text-xs font-semibold"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
+                <RefreshCw
+                  className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
+                />
                 <span>세션 새로고침</span>
               </Button>
               <Button

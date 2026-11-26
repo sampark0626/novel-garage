@@ -69,17 +69,17 @@ netlify database migrations apply
 
 ---
 
-## Google 로그인 & 친구 접근 제한 (Netlify Identity)
+## Google 로그인 & 친구 승인 관리 (Netlify Identity)
 
-배포된 Netlify 사이트에서는 `@netlify/identity`를 통해 Google 로그인 및 이메일 허용 목록 기반 접근 제어가 동작합니다. (로컬 `http://localhost:3000`에서는 UI 개발을 위해 로그인 없이 미리보기로 동작합니다.)
+배포된 Netlify 사이트에서는 `@netlify/identity`를 통해 Google 로그인 및 웹앱 내 친구 승인 흐름이 동작합니다. (로컬 `http://localhost:3000`에서는 UI 개발을 위해 로그인 없이 미리보기로 동작합니다.)
 
 - **환경 변수 (Netlify 대시보드 → `Environment variables`)**:
-  - `AUTHOR_EMAILS`: 작가/보호자 Gmail 목록 (쉼표 구분, 예: `dad@gmail.com,son@gmail.com`) → `author` 역할 부여 (작업실 + 독자 서재 전체 접근)
-  - `ALLOWED_READER_EMAILS`: 초대할 친구 Gmail 목록 (쉼표 구분) → `reader` 역할 부여 (독자 서재 `/read/*`만 접근 가능)
+  - `AUTHOR_EMAILS`: 작가/보호자 Gmail 목록 (쉼표 `,`로 구분해 여러 개 입력 가능, 예: `dad@gmail.com,son@gmail.com`) → `author` 역할 부여 (작업실 + 친구 승인 + 독자 서재 전체 접근)
+  - `ALLOWED_READER_EMAILS` *(선택)*: 사전 자동 승인할 친구 Gmail 목록. 비워 두어도 친구가 Google 로그인을 하면 `pending`(승인 대기) 상태가 되며, 작가가 웹앱의 `/members`(친구 승인 관리) 메뉴에서 1클릭으로 승인할 수 있습니다.
 - **Netlify 대시보드 설정**:
   1. **Identity** 탭에서 **Enable Identity** 클릭
   2. **Registration → External providers**에서 **Google** 활성화
-  3. 환경 변수(`AUTHOR_EMAILS`, `ALLOWED_READER_EMAILS`) 변경 시에는 **재배포(redeploy)**해야 서버 함수에 반영됩니다. 또한 기존 사용자의 역할(role) 변경은 **다음 로그인 또는 세션 새로고침** 시 적용됩니다.
+  3. 환경 변수(`AUTHOR_EMAILS`) 변경 시에는 **재배포(redeploy)**해야 서버 함수에 반영됩니다. 또한 기존 사용자의 역할(승인) 변경은 **다음 로그인 또는 세션 새로고침(승인 확인하기)** 시 적용됩니다.
 
 ---
 
