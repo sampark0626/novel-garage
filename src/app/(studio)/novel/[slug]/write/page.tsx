@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { NovelWriterWorkspace } from "@/components/NovelWriterWorkspace";
 import { Card, CardContent } from "@/components/ui/card";
-import { DEMO_EPISODES, DEMO_NOVEL } from "@/lib/demo-data";
 
 async function NovelWriterContent({
   params,
@@ -10,13 +9,7 @@ async function NovelWriterContent({
 }) {
   const { slug } = await params;
 
-  return (
-    <NovelWriterWorkspace
-      slug={slug}
-      novelTitle={DEMO_NOVEL.title}
-      nextEpisode={DEMO_EPISODES.length + 1}
-    />
-  );
+  return <NovelWriterWorkspace slug={slug} fallbackTitle={slug} />;
 }
 
 export default function NovelWriterPage({

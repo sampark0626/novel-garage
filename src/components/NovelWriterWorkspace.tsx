@@ -5,6 +5,7 @@ import {
   BookOpen,
   CheckCircle2,
   Eye,
+  Loader2,
   PanelRightClose,
   PanelRightOpen,
   PenLine,
@@ -15,7 +16,7 @@ import {
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -27,15 +28,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
-import { DEMO_EPISODES, DEMO_GARAGE_NOTES } from "@/lib/demo-data";
+import { getImageUrl, type EntryDTO, type NovelDTO } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type DrawerTab = "idea" | "location" | "memo" | "prev";
 
 interface NovelWriterWorkspaceProps {
   slug: string;
-  novelTitle: string;
-  nextEpisode: number;
+  fallbackTitle: string;
 }
 
 const DRAWER_TABS: readonly { id: DrawerTab; label: string; emoji: string }[] = [
@@ -47,24 +47,91 @@ const DRAWER_TABS: readonly { id: DrawerTab; label: string; emoji: string }[] = 
 
 export function NovelWriterWorkspace({
   slug,
-  novelTitle,
-  nextEpisode,
+  fallbackTitle,
 }: NovelWriterWorkspaceProps) {
   const storageKey = `novel-garage-draft-${slug}`;
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
+  const [novel, setNovel] = useState<NovelDTO | null>(null);
+  const [episodes, setEpisodes] = useState<EntryDTO[]>([]);
+  const [loadingNovel, setLoadingNovel] = useState(true);
+  const [novelLoadError, setNovelLoadError] = useState<string | null>(null);
+
+  const [savedEntryId, setSavedEntryId] = useState<number | null>(null);
+  const [episodeNumber, setEpisodeNumber] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [authorNote, setAuthorNote] = useState("");
+
   const [mode, setMode] = useState<"write" | "preview">("write");
   const [focusMode, setFocusMode] = useState(false);
   const [activeTab, setActiveTab] = useState<DrawerTab>("idea");
   const [drawerQuery, setDrawerQuery] = useState("");
-  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
+  const [selectedNoteId, setSelectedNoteId] = useState<number | null>(null);
+
+  const [garageNotes, setGarageNotes] = useState<EntryDTO[]>([]);
+  const [notesLoading, setNotesLoading] = useState(false);
+
+  const [savingAction, setSavingAction] = useState<"draft" | "published" | null>(
+    null
+  );
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [publishedLink, setPublishedLink] = useState<string | null>(null);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    let active = true;
+
+    async function loadWorkspace() {
+      const searchParams = new URLSearchParams(window.location.search);
+      const editIdRaw = searchParams.get("edit");
+      const editId = editIdRaw ? Number(editIdRaw) : null;
+
+      try {
+        const res = await fetch(
+          `/api/novels?slug=${encodeURIComponent(slug)}`,
+          { cache: "no-store" }
+        );
+        const data = (await res.json()) as {
+          novel?: NovelDTO;
+          episodes?: EntryDTO[];
+          error?: string;
+        };
+        if (!active) return;
+        if (!res.ok || !data.novel) {
+          setNovelLoadError(data.error ?? "작품을 찾을 수 없습니다.");
+          setLoadingNovel(false);
+        } else {
+          setNovel(data.novel);
+          setEpisodes(data.episodes ?? []);
+          setLoadingNovel(false);
+        }
+      } catch {
+        if (!active) return;
+        setNovelLoadError("작품 정보를 불러오지 못했습니다.");
+        setLoadingNovel(false);
+      }
+
+      if (editId && Number.isInteger(editId) && editId > 0) {
+        try {
+          const epRes = await fetch(`/api/entries/${editId}`, {
+            cache: "no-store",
+          });
+          const epData = (await epRes.json()) as { entry?: EntryDTO };
+          if (!active) return;
+          if (epRes.ok && epData.entry) {
+            setSavedEntryId(epData.entry.id);
+            setEpisodeNumber(epData.entry.episode);
+            setTitle(epData.entry.title);
+            setContent(epData.entry.content);
+            setAuthorNote(epData.entry.authorNote ?? "");
+            return;
+          }
+        } catch {
+          // Ignore edit fetch failure
+        }
+      }
+
       try {
         const raw = window.localStorage.getItem(storageKey);
         if (!raw) return;
@@ -79,9 +146,42 @@ export function NovelWriterWorkspace({
       } catch {
         // Ignore malformed localStorage drafts
       }
+    }
+
+    void loadWorkspace();
+
+    return () => {
+      active = false;
+    };
+  }, [slug, storageKey]);
+
+  useEffect(() => {
+    if (activeTab === "prev") return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      setNotesLoading(true);
+      fetch(`/api/entries?category=${activeTab}`, { cache: "no-store" })
+        .then(async (res) => {
+          const data = (await res.json()) as { entries?: EntryDTO[] };
+          if (!active) return;
+          if (res.ok) {
+            setGarageNotes(data.entries ?? []);
+          }
+          setNotesLoading(false);
+        })
+        .catch(() => {
+          if (!active) return;
+          setNotesLoading(false);
+        });
     }, 0);
-    return () => window.clearTimeout(timer);
-  }, [storageKey]);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [activeTab]);
+
+  const displayNovelTitle = novel?.title ?? fallbackTitle;
+  const displayEpisodeNumber = episodeNumber ?? episodes.length + 1;
 
   const charCountWithSpaces = content.length;
   const charCountNoSpaces = useMemo(
@@ -92,29 +192,108 @@ export function NovelWriterWorkspace({
   const filteredNotes = useMemo(() => {
     if (activeTab === "prev") return [];
     const q = drawerQuery.trim().toLowerCase();
-    return DEMO_GARAGE_NOTES.filter((note) => {
+    return garageNotes.filter((note) => {
       if (note.category !== activeTab) return false;
       if (!q) return true;
       return (
         note.title.toLowerCase().includes(q) ||
-        note.summary.toLowerCase().includes(q) ||
+        note.content.toLowerCase().includes(q) ||
         note.tags.some((t) => t.toLowerCase().includes(q))
       );
     });
-  }, [activeTab, drawerQuery]);
+  }, [activeTab, drawerQuery, garageNotes]);
 
-  const prevEpisode = DEMO_EPISODES[DEMO_EPISODES.length - 1];
+  const prevEpisode = useMemo(() => {
+    if (episodes.length === 0) return null;
+    if (savedEntryId !== null) {
+      const others = episodes.filter((e) => e.id !== savedEntryId);
+      return others[others.length - 1] ?? null;
+    }
+    return episodes[episodes.length - 1];
+  }, [episodes, savedEntryId]);
 
-  function handleSaveDraft() {
+  async function handleSave(targetStatus: "draft" | "published") {
+    setSaveError(null);
+    setSavedMessage(null);
+
     try {
       window.localStorage.setItem(
         storageKey,
         JSON.stringify({ title, content, authorNote, savedAt: Date.now() })
       );
-      setSavedMessage("방금 브라우저에 임시저장됨");
-      window.setTimeout(() => setSavedMessage(null), 3000);
     } catch {
-      setSavedMessage("임시저장에 실패했습니다");
+      // Ignore storage quota
+    }
+
+    if (!novel) {
+      setSaveError("먼저 작품을 생성한 뒤 회차를 저장해 주세요.");
+      return;
+    }
+
+    if (!title.trim()) {
+      setSaveError("회차 소제목을 입력해 주세요.");
+      return;
+    }
+
+    setSavingAction(targetStatus);
+
+    try {
+      const isUpdating = savedEntryId !== null;
+      const endpoint = isUpdating
+        ? `/api/entries/${savedEntryId}`
+        : "/api/entries";
+      const method = isUpdating ? "PATCH" : "POST";
+
+      const payload = isUpdating
+        ? {
+            title: title.trim(),
+            content,
+            authorNote: authorNote.trim() || null,
+            status: targetStatus,
+          }
+        : {
+            category: "novel",
+            novelId: novel.id,
+            title: title.trim(),
+            content,
+            series: novel.title,
+            authorNote: authorNote.trim() || null,
+            status: targetStatus,
+          };
+
+      const res = await fetch(endpoint, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = (await res.json()) as { entry?: EntryDTO; error?: string };
+      if (!res.ok || !data.entry) {
+        setSaveError(data.error ?? "회차 저장에 실패했습니다.");
+        return;
+      }
+
+      setSavedEntryId(data.entry.id);
+      setEpisodeNumber(data.entry.episode);
+
+      try {
+        window.localStorage.removeItem(storageKey);
+      } catch {
+        // Ignore
+      }
+
+      if (targetStatus === "published") {
+        const epNum = data.entry.episode ?? displayEpisodeNumber;
+        setSavedMessage(`${epNum}화가 친구들에게 공개 발행되었습니다!`);
+        setPublishedLink(`/read/${novel.slug}/${epNum}`);
+      } else {
+        setSavedMessage("임시저장 완료 (본인만 볼 수 있습니다)");
+        setPublishedLink(null);
+      }
+    } catch {
+      setSaveError("저장 중 네트워크 오류가 발생했습니다.");
+    } finally {
+      setSavingAction(null);
     }
   }
 
@@ -149,15 +328,17 @@ export function NovelWriterWorkspace({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <Link
-              href={`/novel/${slug}`}
+              href={novel ? `/novel/${novel.slug}` : "/novel"}
               className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-indigo-600 transition-colors"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>{novelTitle}</span>
+              <span>{displayNovelTitle}</span>
             </Link>
             <span className="text-slate-300">/</span>
             <Badge className="bg-indigo-100 text-indigo-700 font-semibold">
-              제 {nextEpisode}화 집필 중
+              {loadingNovel
+                ? "불러오는 중..."
+                : `제 ${displayEpisodeNumber}화 ${savedEntryId ? "편집" : "집필 중"}`}
             </Badge>
             {savedMessage && (
               <Badge className="bg-emerald-100 text-emerald-700 gap-1">
@@ -174,6 +355,14 @@ export function NovelWriterWorkspace({
               </strong>{" "}
               (공백 제외 {charCountNoSpaces.toLocaleString()}자)
             </span>
+            {publishedLink && (
+              <Link
+                href={publishedLink}
+                className="font-semibold text-indigo-600 hover:underline"
+              >
+                📖 친구 공유 화면에서 방금 쓴 글 보기 →
+              </Link>
+            )}
           </div>
         </div>
 
@@ -231,24 +420,58 @@ export function NovelWriterWorkspace({
             type="button"
             variant="outline"
             size="sm"
-            onClick={handleSaveDraft}
+            disabled={savingAction !== null || loadingNovel || !novel}
+            onClick={() => void handleSave("draft")}
             className="rounded-xl min-h-10 h-10 bg-white font-semibold"
           >
-            <Save className="h-4 w-4 text-indigo-600" />
+            {savingAction === "draft" ? (
+              <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
+            ) : (
+              <Save className="h-4 w-4 text-indigo-600" />
+            )}
             <span>임시저장</span>
           </Button>
 
           <Button
             type="button"
             size="sm"
-            disabled
-            className="rounded-xl min-h-10 h-10 font-semibold"
-            title="Phase 2 DB 연동 후 활성화됩니다"
+            disabled={savingAction !== null || loadingNovel || !novel}
+            onClick={() => void handleSave("published")}
+            className="rounded-xl min-h-10 h-10 bg-indigo-600 text-white font-semibold hover:bg-indigo-700"
           >
-            <span>친구 공개 발행 (DB 연동 예정)</span>
+            {savingAction === "published" ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Sparkles className="h-4 w-4" />
+            )}
+            <span>친구 공개 발행</span>
           </Button>
         </div>
       </div>
+
+      {novelLoadError && !loadingNovel && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <span>
+            아직 DB에 생성되지 않은 작품(`{slug}`)입니다. 먼저 작품을 만든 뒤
+            집필해 주세요.
+          </span>
+          <Link
+            href="/novel/new"
+            className={cn(
+              buttonVariants({ size: "xs" }),
+              "rounded-lg bg-amber-600 text-white"
+            )}
+          >
+            새 작품 만들기 →
+          </Link>
+        </div>
+      )}
+
+      {saveError && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+          {saveError}
+        </div>
+      )}
 
       <div className="lg:hidden">
         <a
@@ -267,12 +490,15 @@ export function NovelWriterWorkspace({
         )}
       >
         <Card className="w-full min-w-0 flex-1 rounded-3xl border border-slate-200 bg-white ring-0 shadow-sm">
-          <CardContent className="p-6 sm:p-8 space-y-5">
+          <CardContent className="p-5 sm:p-8 space-y-5">
             {mode === "write" ? (
               <>
                 <div className="space-y-1.5">
-                  <Label htmlFor="episode-title" className="text-xs font-semibold text-slate-500">
-                    제 {nextEpisode}화 소제목
+                  <Label
+                    htmlFor="episode-title"
+                    className="text-xs font-semibold text-slate-500"
+                  >
+                    제 {displayEpisodeNumber}화 소제목
                   </Label>
                   <Input
                     id="episode-title"
@@ -280,8 +506,8 @@ export function NovelWriterWorkspace({
                     type="text"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    placeholder={`예: 제${nextEpisode}화. 보름달 밤의 마지막 열차`}
-                    className="h-12 rounded-xl border-slate-200 bg-slate-50/70 px-4 text-lg font-bold text-slate-900 placeholder:font-normal placeholder:text-slate-400"
+                    placeholder={`예: 제${displayEpisodeNumber}화. 보름달 밤의 마지막 열차`}
+                    className="h-12 rounded-xl border-slate-200 bg-slate-50/70 px-4 text-base sm:text-lg font-bold text-slate-900 placeholder:font-normal placeholder:text-slate-400"
                   />
                 </div>
 
@@ -358,20 +584,22 @@ export function NovelWriterWorkspace({
                 <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                   <div>
                     <p className="text-xs font-semibold text-indigo-600">
-                      {novelTitle} · 제 {nextEpisode}화 (미리보기)
+                      {displayNovelTitle} · 제 {displayEpisodeNumber}화
+                      (미리보기)
                     </p>
                     <h2 className="mt-1 text-2xl font-bold text-slate-900">
-                      {title.trim() || `제${nextEpisode}화 제목을 입력해 주세요`}
+                      {title.trim() ||
+                        `제${displayEpisodeNumber}화 제목을 입력해 주세요`}
                     </h2>
                   </div>
                   <Badge variant="secondary">독자 뷰 시뮬레이션</Badge>
                 </div>
 
-                <div className="space-y-5 min-h-[340px] text-[17px] leading-8 text-slate-800">
+                <div className="prose-novel space-y-5 min-h-[340px] text-[17px] leading-8 text-slate-800">
                   {previewParagraphs.length === 0 ? (
                     <p className="text-sm text-slate-400 py-16 text-center">
-                      아직 작성된 본문이 없습니다. &apos;집필&apos; 탭에서 이야기를
-                      적어보세요.
+                      아직 작성된 본문이 없습니다. &apos;집필&apos; 탭에서
+                      이야기를 적어보세요.
                     </p>
                   ) : (
                     previewParagraphs.map((para, idx) =>
@@ -418,13 +646,13 @@ export function NovelWriterWorkspace({
                     <span>🧰</span>
                     <span>창고 참고 서랍</span>
                   </CardTitle>
-                  <Badge className="bg-amber-100 text-amber-800 text-[10px]">
-                    예시 자료
+                  <Badge className="bg-indigo-50 text-indigo-700 text-[10px]">
+                    실시간 창고
                   </Badge>
                 </div>
                 <CardDescription className="text-xs leading-relaxed text-slate-500">
-                  집필 화면을 나가지 않고 설정·로케 사진·이전 회차 내용을 바로
-                  확인하세요.
+                  집필 화면을 나가지 않고 저장한 아이디어·로케 사진·이전 회차를
+                  바로 확인하세요.
                 </CardDescription>
 
                 <div className="relative">
@@ -466,32 +694,54 @@ export function NovelWriterWorkspace({
 
               <CardContent className="space-y-2.5 pt-0">
                 {activeTab === "prev" ? (
-                  <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-indigo-700">
-                        <BookOpen className="h-3.5 w-3.5" />
-                        <span>제 {prevEpisode.episode}화 줄거리 확인</span>
-                      </span>
-                      <span className="text-[11px] text-slate-400">
-                        {prevEpisode.publishedAt}
-                      </span>
+                  prevEpisode ? (
+                    <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 space-y-2.5 max-h-96 overflow-y-auto">
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-indigo-700">
+                          <BookOpen className="h-3.5 w-3.5" />
+                          <span>
+                            제 {prevEpisode.episode ?? "?"}화 내용 확인
+                          </span>
+                        </span>
+                        <span className="text-[11px] text-slate-400">
+                          {new Date(prevEpisode.updatedAt).toLocaleDateString(
+                            "ko-KR"
+                          )}
+                        </span>
+                      </div>
+                      <p className="text-sm font-bold text-slate-900">
+                        {prevEpisode.title}
+                      </p>
+                      <p className="text-xs leading-relaxed text-slate-600 whitespace-pre-line">
+                        {prevEpisode.content}
+                      </p>
                     </div>
-                    <p className="text-sm font-bold text-slate-900">
-                      {prevEpisode.title}
-                    </p>
-                    <div className="space-y-2 text-xs leading-relaxed text-slate-600">
-                      {prevEpisode.paragraphs.map((p, idx) => (
-                        <p key={idx}>{p}</p>
-                      ))}
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400">
+                      아직 이전 회차가 없습니다.
                     </div>
-                  </div>
+                  )
+                ) : notesLoading ? (
+                  <p className="py-6 text-center text-xs text-slate-400">
+                    창고 자료를 불러오는 중...
+                  </p>
                 ) : filteredNotes.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400">
-                    검색 조건에 맞는 창고 자료가 없습니다.
+                  <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500 space-y-2">
+                    <p>등록된 창고 자료가 아직 없습니다.</p>
+                    <Link
+                      href={`/${activeTab}/new`}
+                      className="inline-block font-semibold text-indigo-600 hover:underline"
+                    >
+                      + 새 {DRAWER_TABS.find((t) => t.id === activeTab)?.label}{" "}
+                      추가하기
+                    </Link>
                   </div>
                 ) : (
                   filteredNotes.map((note) => {
                     const expanded = selectedNoteId === note.id;
+                    const firstImg = note.images?.[0];
+                    const imgUrl = getImageUrl(firstImg?.blobKey);
+
                     return (
                       <button
                         key={note.id}
@@ -512,31 +762,39 @@ export function NovelWriterWorkspace({
                           </p>
                           <Sparkles className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
                         </div>
-                        <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                          {note.summary}
+                        {imgUrl && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={imgUrl}
+                            alt={note.title}
+                            className="mt-2 h-28 w-full rounded-xl object-cover border border-slate-200"
+                          />
+                        )}
+                        <p
+                          className={cn(
+                            "mt-1.5 text-xs leading-relaxed text-slate-600",
+                            !expanded && "line-clamp-2"
+                          )}
+                        >
+                          {note.content}
                         </p>
-                        {expanded && (
-                          <div className="mt-2.5 pt-2.5 border-t border-indigo-100 space-y-1.5">
-                            {note.place && (
-                              <p className="text-[11px] font-semibold text-sky-700">
-                                📍 촬영 장소: {note.place}
-                              </p>
-                            )}
-                            <p className="text-xs leading-relaxed text-slate-700">
-                              {note.detail}
-                            </p>
+                        {expanded && firstImg?.place && (
+                          <p className="mt-1.5 text-[11px] font-semibold text-sky-700">
+                            📍 장소: {firstImg.place}
+                          </p>
+                        )}
+                        {note.tags.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {note.tags.map((tag) => (
+                              <span
+                                key={tag}
+                                className="rounded-md bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-500 border border-slate-200/70"
+                              >
+                                #{tag}
+                              </span>
+                            ))}
                           </div>
                         )}
-                        <div className="mt-2 flex flex-wrap gap-1">
-                          {note.tags.map((tag) => (
-                            <span
-                              key={tag}
-                              className="rounded-md bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-500 border border-slate-200/70"
-                            >
-                              #{tag}
-                            </span>
-                          ))}
-                        </div>
                       </button>
                     );
                   })

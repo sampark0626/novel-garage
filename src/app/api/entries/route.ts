@@ -1,14 +1,11 @@
-import { and, asc, desc, eq, max } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, max } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
-import { entries } from "@/db/schema";
+import { entries, images, novels } from "@/db/schema";
 import { isValidCategory } from "@/lib/categories";
 import { requireRole } from "@/lib/server-auth";
 
 export async function GET(request: Request) {
-  const auth = await requireRole("reader");
-  if (!auth.ok) return auth.response;
-
   const { searchParams } = new URL(request.url);
   const category = searchParams.get("category");
   const novelIdParam = searchParams.get("novelId");
@@ -19,6 +16,13 @@ export async function GET(request: Request) {
       { status: 400 }
     );
   }
+
+  const requiresAuthor =
+    (category !== null && category !== "novel") ||
+    (category === null && novelIdParam === null);
+
+  const auth = await requireRole(requiresAuthor ? "author" : "reader");
+  if (!auth.ok) return auth.response;
 
   let novelId: number | null = null;
   if (novelIdParam !== null) {
@@ -41,6 +45,10 @@ export async function GET(request: Request) {
     if (novelId !== null) {
       conditions.push(eq(entries.novelId, novelId));
     }
+    if (!auth.isAuthor) {
+      conditions.push(eq(entries.category, "novel"));
+      conditions.push(eq(entries.status, "published"));
+    }
 
     const whereClause =
       conditions.length === 0
@@ -61,10 +69,36 @@ export async function GET(request: Request) {
               .select()
               .from(entries)
               .where(whereClause)
-              .orderBy(desc(entries.createdAt))
-          : await db.select().from(entries).orderBy(desc(entries.createdAt));
+              .orderBy(desc(entries.updatedAt), desc(entries.createdAt))
+          : await db
+              .select()
+              .from(entries)
+              .orderBy(desc(entries.updatedAt), desc(entries.createdAt));
 
-    return NextResponse.json({ entries: rows });
+    if (rows.length === 0) {
+      return NextResponse.json({ entries: [] });
+    }
+
+    const entryIds = rows.map((r) => r.id);
+    const imageRows = await db
+      .select()
+      .from(images)
+      .where(inArray(images.entryId, entryIds))
+      .orderBy(asc(images.createdAt));
+
+    const imagesByEntry = new Map<number, typeof imageRows>();
+    for (const img of imageRows) {
+      const list = imagesByEntry.get(img.entryId) ?? [];
+      list.push(img);
+      imagesByEntry.set(img.entryId, list);
+    }
+
+    const enriched = rows.map((row) => ({
+      ...row,
+      images: imagesByEntry.get(row.id) ?? [],
+    }));
+
+    return NextResponse.json({ entries: enriched });
   } catch (error) {
     console.error("GET /api/entries failed:", error);
     return NextResponse.json(
@@ -135,16 +169,26 @@ export async function POST(request: Request) {
         content,
         series: body.series ?? null,
         episode,
-        authorNote: body.authorNote ?? null,
+        authorNote: body.authorNote?.trim() ? body.authorNote.trim() : null,
         wordCount,
-        bookTitle: body.bookTitle ?? null,
-        bookAuthor: body.bookAuthor ?? null,
+        bookTitle: body.bookTitle?.trim() ? body.bookTitle.trim() : null,
+        bookAuthor: body.bookAuthor?.trim() ? body.bookAuthor.trim() : null,
         tags: Array.isArray(body.tags) ? body.tags : [],
         status: body.status === "published" ? "published" : "draft",
       })
       .returning();
 
-    return NextResponse.json({ entry: created }, { status: 201 });
+    if (novelId !== null) {
+      await db
+        .update(novels)
+        .set({ updatedAt: new Date() })
+        .where(eq(novels.id, novelId));
+    }
+
+    return NextResponse.json(
+      { entry: { ...created, images: [] } },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("POST /api/entries failed:", error);
     return NextResponse.json(

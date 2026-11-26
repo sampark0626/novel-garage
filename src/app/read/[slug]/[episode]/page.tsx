@@ -1,7 +1,6 @@
 import { Suspense } from "react";
-import { ReaderEpisodeView } from "@/components/ReaderEpisodeView";
+import { ReadEpisodeClient } from "@/components/ReadEpisodeClient";
 import { Card, CardContent } from "@/components/ui/card";
-import { DEMO_EPISODES, DEMO_NOVEL } from "@/lib/demo-data";
 
 async function ReadEpisodeContent({
   params,
@@ -10,17 +9,9 @@ async function ReadEpisodeContent({
 }) {
   const { slug, episode } = await params;
   const parsed = Number.parseInt(episode, 10);
-  const matched =
-    DEMO_EPISODES.find((ep) => ep.episode === parsed) ?? DEMO_EPISODES[0];
+  const episodeNumber = Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
 
-  return (
-    <ReaderEpisodeView
-      slug={slug}
-      novelTitle={DEMO_NOVEL.title}
-      episode={matched}
-      totalEpisodes={DEMO_EPISODES.length}
-    />
-  );
+  return <ReadEpisodeClient slug={slug} episodeNumber={episodeNumber} />;
 }
 
 export default function ReadEpisodePage({

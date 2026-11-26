@@ -1,7 +1,7 @@
-import { desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
-import { novels } from "@/db/schema";
+import { entries, novels } from "@/db/schema";
 import { requireRole } from "@/lib/server-auth";
 
 const ALLOWED_VISIBILITIES = new Set(["private", "unlisted", "public"]);
@@ -13,6 +13,12 @@ function sanitizeSlug(raw: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const err = error as { code?: unknown; cause?: { code?: unknown } };
+  return err.code === "23505" || err.cause?.code === "23505";
 }
 
 export async function GET(request: Request) {
@@ -32,22 +38,70 @@ export async function GET(request: Request) {
         .where(eq(novels.slug, slug))
         .limit(1);
 
-      if (!novel) {
+      if (!novel || (novel.visibility === "private" && !auth.isAuthor)) {
         return NextResponse.json(
           { error: "작품을 찾을 수 없습니다." },
           { status: 404 }
         );
       }
 
-      return NextResponse.json({ novel });
+      const episodeConditions = [eq(entries.novelId, novel.id)];
+      if (!auth.isAuthor) {
+        episodeConditions.push(eq(entries.status, "published"));
+      }
+
+      const episodeRows = await db
+        .select()
+        .from(entries)
+        .where(and(...episodeConditions))
+        .orderBy(asc(entries.episode), asc(entries.createdAt));
+
+      return NextResponse.json({ novel, episodes: episodeRows });
     }
 
-    const rows = await db
-      .select()
-      .from(novels)
-      .orderBy(desc(novels.updatedAt));
+    const novelRows = auth.isAuthor
+      ? await db.select().from(novels).orderBy(desc(novels.updatedAt))
+      : await db
+          .select()
+          .from(novels)
+          .where(ne(novels.visibility, "private"))
+          .orderBy(desc(novels.updatedAt));
 
-    return NextResponse.json({ novels: rows });
+    const episodeMetaRows = await db
+      .select({
+        novelId: entries.novelId,
+        status: entries.status,
+      })
+      .from(entries)
+      .where(eq(entries.category, "novel"));
+
+    const countsByNovel = new Map<
+      number,
+      { total: number; published: number }
+    >();
+    for (const row of episodeMetaRows) {
+      if (row.novelId === null) continue;
+      const current = countsByNovel.get(row.novelId) ?? {
+        total: 0,
+        published: 0,
+      };
+      current.total += 1;
+      if (row.status === "published") {
+        current.published += 1;
+      }
+      countsByNovel.set(row.novelId, current);
+    }
+
+    const enriched = novelRows.map((n) => {
+      const counts = countsByNovel.get(n.id) ?? { total: 0, published: 0 };
+      return {
+        ...n,
+        totalEpisodes: counts.total,
+        publishedEpisodes: counts.published,
+      };
+    });
+
+    return NextResponse.json({ novels: enriched });
   } catch (error) {
     console.error("GET /api/novels failed:", error);
     return NextResponse.json(
@@ -97,8 +151,8 @@ export async function POST(request: Request) {
       .values({
         slug,
         title: body.title.trim(),
-        synopsis: body.synopsis ?? "",
-        genre: body.genre ?? null,
+        synopsis: body.synopsis?.trim() ?? "",
+        genre: body.genre?.trim() ? body.genre.trim() : null,
         coverBlobKey: body.coverBlobKey ?? null,
         visibility,
         status,
@@ -107,6 +161,15 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ novel: created }, { status: 201 });
   } catch (error) {
+    if (isUniqueViolation(error)) {
+      return NextResponse.json(
+        {
+          error:
+            "이미 사용 중인 공유 주소입니다. 다른 주소를 입력하거나 비워 두세요.",
+        },
+        { status: 409 }
+      );
+    }
     console.error("POST /api/novels failed:", error);
     return NextResponse.json(
       { error: "작품 생성에 실패했습니다." },

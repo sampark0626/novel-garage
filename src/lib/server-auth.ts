@@ -4,13 +4,13 @@ import { NextResponse } from "next/server";
 export type AppRole = "author" | "reader";
 
 type AuthResult =
-  | { ok: true; user: User | null }
+  | { ok: true; user: User | null; isAuthor: boolean }
   | { ok: false; response: NextResponse };
 
 export async function requireRole(required: AppRole): Promise<AuthResult> {
   // Netlify Identity does not run in local Next.js dev outside Netlify deploy contexts.
   if (process.env.NODE_ENV === "development" && !process.env.NETLIFY) {
-    return { ok: true, user: null };
+    return { ok: true, user: null, isAuthor: true };
   }
 
   const user = await getUser();
@@ -25,10 +25,9 @@ export async function requireRole(required: AppRole): Promise<AuthResult> {
   }
 
   const roles = user.roles ?? [];
+  const isAuthor = roles.includes("author");
   const hasAccess =
-    required === "author"
-      ? roles.includes("author")
-      : roles.includes("author") || roles.includes("reader");
+    required === "author" ? isAuthor : isAuthor || roles.includes("reader");
 
   if (!hasAccess) {
     return {
@@ -40,5 +39,5 @@ export async function requireRole(required: AppRole): Promise<AuthResult> {
     };
   }
 
-  return { ok: true, user };
+  return { ok: true, user, isAuthor };
 }

@@ -32,14 +32,14 @@ export function GarageSidebar() {
         </Link>
 
         <Link
-          href="/novel/sample-novel/write"
+          href="/novel"
           className={cn(
             buttonVariants({ size: "default" }),
             "w-full h-10 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-semibold shadow-sm shadow-indigo-200 hover:opacity-95"
           )}
         >
           <PenLine className="h-4 w-4" />
-          <span>4화 이어 쓰기</span>
+          <span>내 소설 집필하기</span>
         </Link>
       </div>
 
@@ -162,13 +162,13 @@ export function GarageMobileHeader() {
         <div className="flex items-center gap-2 shrink-0">
           <UserStatusBadge />
           <Link
-            href="/novel/sample-novel/write"
+            href="/novel"
             className={cn(
               buttonVariants({ size: "xs" }),
               "min-h-8 rounded-full bg-indigo-600 text-white px-3 font-semibold"
             )}
           >
-            ✍️ 이어 쓰기
+            ✍️ 내 소설
           </Link>
         </div>
       </div>

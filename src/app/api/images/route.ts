@@ -4,6 +4,8 @@ import { images } from "@/db/schema";
 import { getImageStore } from "@/lib/blobs";
 import { requireRole } from "@/lib/server-auth";
 
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10MB
+
 export async function GET(request: Request) {
   const auth = await requireRole("reader");
   if (!auth.ok) return auth.response;
@@ -56,6 +58,7 @@ export async function POST(request: Request) {
   try {
     const formData = await request.formData();
     const file = formData.get("file");
+    const purpose = formData.get("purpose");
     const entryIdRaw = formData.get("entryId");
     const caption = formData.get("caption");
     const place = formData.get("place");
@@ -67,6 +70,40 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!file.type.startsWith("image/")) {
+      return NextResponse.json(
+        { error: "이미지 파일(PNG, JPG, WebP 등)만 업로드할 수 있습니다." },
+        { status: 400 }
+      );
+    }
+
+    if (file.size > MAX_IMAGE_BYTES) {
+      return NextResponse.json(
+        { error: "이미지 크기는 10MB 이하만 업로드할 수 있습니다." },
+        { status: 400 }
+      );
+    }
+
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_") || "image.png";
+    const store = getImageStore();
+
+    if (purpose === "cover") {
+      const blobKey = `covers/${crypto.randomUUID()}-${safeName}`;
+      await store.set(blobKey, file, {
+        metadata: {
+          contentType: file.type || "application/octet-stream",
+          originalName: file.name,
+        },
+      });
+      return NextResponse.json(
+        {
+          blobKey,
+          url: `/api/images?key=${encodeURIComponent(blobKey)}`,
+        },
+        { status: 201 }
+      );
+    }
+
     const entryId = Number(entryIdRaw);
     if (!Number.isInteger(entryId) || entryId <= 0) {
       return NextResponse.json(
@@ -75,10 +112,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
     const blobKey = `${entryId}/${crypto.randomUUID()}-${safeName}`;
-
-    const store = getImageStore();
     await store.set(blobKey, file, {
       metadata: {
         contentType: file.type || "application/octet-stream",
@@ -92,12 +126,18 @@ export async function POST(request: Request) {
       .values({
         entryId,
         blobKey,
-        caption: typeof caption === "string" ? caption : null,
-        place: typeof place === "string" ? place : null,
+        caption: typeof caption === "string" && caption.trim() ? caption.trim() : null,
+        place: typeof place === "string" && place.trim() ? place.trim() : null,
       })
       .returning();
 
-    return NextResponse.json({ image: created }, { status: 201 });
+    return NextResponse.json(
+      {
+        image: created,
+        url: `/api/images?key=${encodeURIComponent(blobKey)}`,
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("POST /api/images failed:", error);
     return NextResponse.json(
