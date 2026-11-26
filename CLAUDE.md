@@ -20,9 +20,11 @@
 - **shadcn/ui 우선 사용**: 버튼, 카드, 입력창, 배지, 구분선 등 기본 UI는 `src/components/ui/`의 컴포넌트를 사용합니다.
   - 새 컴포넌트가 필요하면 직접 새로 짜지 말고 먼저 `npx shadcn@latest add <name>` 으로 추가하세요.
   - 현재 설치된 `Button`은 `@base-ui/react/button` 기반이므로 `asChild` prop이 없습니다. `<Link>`를 버튼 모양으로 만들 때는 `buttonVariants(...)`를 `className`에 적용하거나 `render={<Link ... />}`를 사용하세요.
-- **색상/테마 토큰 사용**: `src/app/globals.css`의 `:root` 테마 변수(`bg-background`, `text-foreground`, `bg-primary`, `text-muted-foreground`, `border-border`, `bg-sidebar` 등)를 사용하고, 임의의 하드코딩 hex 색상 사용은 피하세요.
-- **분위기 & 언어**: 따뜻하고 아늑한 **"창작 차고 / 작업실(Warm Garage)"** 톤을 유지하며, 모든 사용자 노출 UI 텍스트와 안내 문구는 **한국어**로 작성합니다.
-- **카테고리 단일 출처**: 6개 창작 공간(`novel`, `idea`, `location`, `memo`, `webtoon`, `review`)의 라벨·이모지·설명·강조 색상은 반드시 `src/lib/categories.ts`에서 가져다 씁니다.
+- **테마 & 팔레트 (Bright Creator Studio)**:
+  - `src/app/layout.tsx`의 `Noto_Sans_KR` + `Geist` 폰트 조합과 `src/app/globals.css`의 밝은 스튜디오 팔레트(`#f8fafc` 배경, `#4f46e5` 인디고 포인트, `#ffffff` 카드, `#e2e8f0` 경계선)를 사용합니다.
+  - 6개 창작 서랍은 `src/lib/categories.ts`의 파스텔 카드·선명한 아이콘 배지 토큰을 단일 출처로 사용합니다.
+- **데모 데이터 컨벤션**: Phase 2 DB 연결 전까지 사용하는 예시 작품/회차/창고 노트는 `src/lib/demo-data.ts`에서 관리하며, 화면에 예시 데이터임을 명시하세요.
+- **언어**: 모든 사용자 노출 UI 텍스트와 안내 문구는 **한국어**로 작성합니다.
 
 ## 4. Next.js 16 & DB 주의사항
 - **`cacheComponents` / `<Suspense>` 규칙**: `next.config.ts`에 `cacheComponents: true`가 켜져 있습니다. `usePathname()`, `useSearchParams()`, 또는 `generateStaticParams` 없는 동적 `params`를 읽는 컴포넌트(`/novel/[slug]`, `/novel/[slug]/write`, `/[category]/[id]`, `/read/[slug]`, `/read/[slug]/[episode]`)는 반드시 `<Suspense>` 경계 안에서 렌더링해야 `next build` 프리렌더가 통과합니다.

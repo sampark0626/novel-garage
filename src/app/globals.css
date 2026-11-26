@@ -6,45 +6,45 @@
 
 :root {
   --surface: #ffffff;
-  --surface-muted: #f3ede3;
-  --background: #faf7f2;
-  --foreground: #231f1b;
+  --surface-muted: #f1f5f9;
+  --background: #f8fafc;
+  --foreground: #18181b;
   --card: #ffffff;
-  --card-foreground: #231f1b;
+  --card-foreground: #18181b;
   --popover: #ffffff;
-  --popover-foreground: #231f1b;
-  --primary: #b85d19;
+  --popover-foreground: #18181b;
+  --primary: #4f46e5;
   --primary-foreground: #ffffff;
-  --secondary: #f3ede3;
-  --secondary-foreground: #231f1b;
-  --muted: #f3ede3;
-  --muted-foreground: #6f655a;
-  --accent: #efe6d8;
-  --accent-foreground: #231f1b;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #1e293b;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #eef2ff;
+  --accent-foreground: #3730a3;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: #e5dccf;
-  --input: #e5dccf;
-  --ring: #b85d19;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #4f46e5;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.75rem;
-  --sidebar: #f5efe6;
-  --sidebar-foreground: #231f1b;
-  --sidebar-primary: #b85d19;
+  --radius: 0.875rem;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #18181b;
+  --sidebar-primary: #4f46e5;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ebe2d5;
-  --sidebar-accent-foreground: #231f1b;
-  --sidebar-border: #e5dccf;
-  --sidebar-ring: #b85d19;
+  --sidebar-accent: #eef2ff;
+  --sidebar-accent-foreground: #3730a3;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #4f46e5;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans), "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --font-sans: var(--font-noto-sans-kr), var(--font-geist-sans), "Malgun Gothic", sans-serif;
   --font-mono: var(--font-geist-mono), monospace;
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -87,6 +87,11 @@
 
 body {
   font-family: var(--font-sans);
+}
+
+.bg-studio-dots {
+  background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
 .dark {

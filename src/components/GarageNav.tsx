@@ -1,7 +1,10 @@
 "use client";
 
+import { PenLine, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { CATEGORIES } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 
@@ -9,18 +12,33 @@ export function GarageSidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col border-r border-sidebar-border bg-sidebar/70">
-      <div className="px-5 py-6 border-b border-sidebar-border">
-        <Link href="/" className="flex items-center gap-2.5 group">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground text-lg shadow-sm">
-            🛠️
+    <aside className="hidden md:flex md:w-68 md:shrink-0 md:flex-col border-r border-sidebar-border bg-sidebar">
+      <div className="px-5 py-5 border-b border-sidebar-border space-y-4">
+        <Link href="/" className="flex items-center gap-3 group">
+          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-sm shadow-indigo-200 transition-transform group-hover:scale-105">
+            <Sparkles className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-base font-bold tracking-tight text-sidebar-foreground group-hover:text-sidebar-primary transition-colors">
-              Novel Garage
+            <div className="flex items-center gap-1.5">
+              <p className="text-base font-bold tracking-tight text-sidebar-foreground group-hover:text-primary transition-colors">
+                Novel Garage
+              </p>
+            </div>
+            <p className="text-[11px] font-semibold tracking-wider text-indigo-600 uppercase">
+              Creator Studio
             </p>
-            <p className="text-xs text-muted-foreground">나의 창작 창고</p>
           </div>
+        </Link>
+
+        <Link
+          href="/novel/sample-novel/write"
+          className={cn(
+            buttonVariants({ size: "default" }),
+            "w-full h-10 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-semibold shadow-sm shadow-indigo-200 hover:opacity-95"
+          )}
+        >
+          <PenLine className="h-4 w-4" />
+          <span>4화 이어 쓰기</span>
         </Link>
       </div>
 
@@ -28,17 +46,22 @@ export function GarageSidebar() {
         <Link
           href="/"
           className={cn(
-            "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+            "flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
             pathname === "/"
-              ? "bg-foreground text-background"
-              : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              ? "bg-indigo-50 text-indigo-700 font-semibold ring-1 ring-indigo-200/80"
+              : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
           )}
         >
-          <span>🏠</span>
-          <span>작업실 홈</span>
+          <span className="flex items-center gap-3">
+            <span>🏠</span>
+            <span>스튜디오 홈</span>
+          </span>
+          {pathname === "/" && (
+            <span className="h-2 w-2 rounded-full bg-indigo-500" />
+          )}
         </Link>
 
-        <div className="pt-4 pb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <div className="pt-4 pb-1.5 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
           창고 서랍
         </div>
 
@@ -50,24 +73,47 @@ export function GarageSidebar() {
               key={cat.slug}
               href={href}
               className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                "flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
                 active
-                  ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
-                  : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                  ? "bg-indigo-50 text-indigo-700 font-semibold ring-1 ring-indigo-200/80"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               )}
             >
-              <span>{cat.emoji}</span>
-              <span>{cat.label}</span>
+              <span className="flex items-center gap-3">
+                <span>{cat.emoji}</span>
+                <span>{cat.label}</span>
+              </span>
+              {active && (
+                <span className="h-2 w-2 rounded-full bg-indigo-500" />
+              )}
             </Link>
           );
         })}
       </nav>
 
-      <div className="px-5 py-4 border-t border-sidebar-border text-xs text-muted-foreground">
-        <p className="font-medium text-sidebar-foreground">창작 공구함</p>
-        <p className="mt-1 leading-relaxed">
-          초안, 영감, 사진, 그림 연습을 한곳에 차곡차곡 쌓아두세요.
-        </p>
+      <div className="p-4 border-t border-sidebar-border">
+        <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/90 to-sky-50/80 p-4 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-indigo-950">
+              🚀 친구 공유 서재
+            </span>
+            <Badge className="bg-white/90 text-indigo-700 border border-indigo-200 text-[10px]">
+              미리보기
+            </Badge>
+          </div>
+          <p className="text-xs leading-relaxed text-slate-600">
+            친구들에게 링크를 보냈을 때 보이는 독자 화면을 바로 확인해 보세요.
+          </p>
+          <Link
+            href="/read/sample-novel"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "w-full rounded-xl bg-white border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-semibold"
+            )}
+          >
+            독자 화면 미리보기 →
+          </Link>
+        </div>
       </div>
     </aside>
   );
@@ -77,17 +123,25 @@ export function GarageMobileHeader() {
   const pathname = usePathname();
 
   return (
-    <header className="md:hidden sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur">
+    <header className="md:hidden sticky top-0 z-20 border-b border-border bg-white/90 backdrop-blur">
       <div className="flex items-center justify-between px-4 py-3">
         <Link href="/" className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground text-base">
-            🛠️
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white">
+            <Sparkles className="h-4 w-4" />
           </span>
           <span className="font-bold tracking-tight text-foreground">
             Novel Garage
           </span>
         </Link>
-        <span className="text-xs text-muted-foreground">나의 창작 창고</span>
+        <Link
+          href="/novel/sample-novel/write"
+          className={cn(
+            buttonVariants({ size: "xs" }),
+            "rounded-full bg-indigo-600 text-white px-3 font-semibold"
+          )}
+        >
+          ✍️ 이어 쓰기
+        </Link>
       </div>
 
       <nav
@@ -97,10 +151,10 @@ export function GarageMobileHeader() {
         <Link
           href="/"
           className={cn(
-            "shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+            "shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
             pathname === "/"
-              ? "bg-foreground text-background"
-              : "bg-accent text-accent-foreground"
+              ? "bg-indigo-600 text-white"
+              : "bg-slate-100 text-slate-600"
           )}
         >
           🏠 홈
@@ -113,10 +167,10 @@ export function GarageMobileHeader() {
               key={cat.slug}
               href={href}
               className={cn(
-                "shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+                "shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
                 active
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-accent text-accent-foreground"
+                  ? "bg-indigo-600 text-white"
+                  : "bg-slate-100 text-slate-600"
               )}
             >
               {cat.emoji} {cat.label}
