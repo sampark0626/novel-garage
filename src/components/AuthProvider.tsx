@@ -73,6 +73,23 @@ function toAuthUser(user: User | null): AuthUser | null {
   };
 }
 
+async function fetchServerAuthUser(): Promise<AuthUser | null> {
+  try {
+    const res = await fetch("/api/auth/me", { cache: "no-store" });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      authenticated?: boolean;
+      user?: AuthUser | null;
+    };
+    if (data.authenticated && data.user) {
+      return data.user;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function readOAuthErrorFromUrl(): string | null {
   if (typeof window === "undefined") return null;
   const searchParams = new URLSearchParams(window.location.search);
@@ -155,12 +172,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const current = await getUser();
       if (!active) return;
-      setUser(toAuthUser(current));
+
+      if (current) {
+        const liveUser = await fetchServerAuthUser();
+        if (!active) return;
+        setUser(liveUser ?? toAuthUser(current));
+      } else {
+        setUser(null);
+      }
       setLoading(false);
 
       unsubscribe = onAuthChange((_event, nextUser) => {
         if (!active) return;
-        setUser(toAuthUser(nextUser));
+        if (!nextUser) {
+          setUser(null);
+          return;
+        }
+        void fetchServerAuthUser().then((liveUser) => {
+          if (!active) return;
+          setUser(liveUser ?? toAuthUser(nextUser));
+        });
       });
     }
 
@@ -184,6 +215,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshUser = useCallback(async () => {
     await refreshSession();
+    const liveUser = await fetchServerAuthUser();
+    if (liveUser) {
+      setUser(liveUser);
+      return;
+    }
     const updated = await getUser();
     setUser(toAuthUser(updated));
   }, []);
