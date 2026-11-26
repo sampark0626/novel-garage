@@ -2,7 +2,6 @@ export type CategorySlug =
   | "novel"
   | "idea"
   | "location"
-  | "memo"
   | "webtoon"
   | "review";
 
@@ -36,16 +35,16 @@ export const CATEGORIES: readonly CategoryInfo[] = [
   },
   {
     slug: "idea",
-    label: "창작 아이디어",
+    label: "아이디어·메모",
     emoji: "💡",
-    description: "떠오른 설정·캐릭터·플롯을 차곡차곡 모아요",
+    description: "떠오른 설정·대사·짧은 문장 조각을 한곳에 모아요",
     accentBg: "bg-amber-50/80",
     accentBorder: "border-amber-200/80",
     accentText: "text-amber-950",
     iconBg: "bg-amber-400",
     badgeClass: "bg-amber-100 text-amber-800",
     hoverBorder: "hover:border-amber-300",
-    sampleCount: "예시 4개",
+    sampleCount: "예시 9개",
   },
   {
     slug: "location",
@@ -59,19 +58,6 @@ export const CATEGORIES: readonly CategoryInfo[] = [
     badgeClass: "bg-sky-100 text-sky-700",
     hoverBorder: "hover:border-sky-300",
     sampleCount: "예시 3장",
-  },
-  {
-    slug: "memo",
-    label: "메모",
-    emoji: "📝",
-    description: "문득 떠오른 대사와 짧은 문장 조각",
-    accentBg: "bg-emerald-50/80",
-    accentBorder: "border-emerald-200/80",
-    accentText: "text-emerald-950",
-    iconBg: "bg-emerald-500",
-    badgeClass: "bg-emerald-100 text-emerald-700",
-    hoverBorder: "hover:border-emerald-300",
-    sampleCount: "예시 5개",
   },
   {
     slug: "webtoon",
@@ -102,7 +88,8 @@ export const CATEGORIES: readonly CategoryInfo[] = [
 ] as const;
 
 export function getCategoryBySlug(slug: string): CategoryInfo | undefined {
-  return CATEGORIES.find((c) => c.slug === slug);
+  const normalized = slug === "memo" ? "idea" : slug;
+  return CATEGORIES.find((c) => c.slug === normalized);
 }
 
 export function isValidCategory(slug: string): slug is CategorySlug {

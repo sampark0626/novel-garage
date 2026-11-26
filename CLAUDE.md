@@ -10,8 +10,8 @@
 
 ## 2. 라우트 구조 & 레이아웃 분리
 - **`src/app/(studio)/`**: 작가 전용 창작 작업실입니다. 좌측 데스크톱 사이드바 / 모바일 상단 네비게이션이 포함됩니다.
-  - **`/novel` (`/novel`, `/novel/new`, `/novel/[slug]`, `/novel/[slug]/write`)**: 장편 시리즈 소설 전용 라우트입니다. `/novel/[slug]/write`는 **PC 2분할 집필실**(좌측 장편 에디터 + 우측 창고 참고 서랍) 구조를 유지하세요.
-  - **`/[category]`**: `novel`을 제외한 나머지 5개 카테고리(`idea`, `location`, `memo`, `webtoon`, `review`)만 처리합니다.
+  - **`/novel` (`/novel`, `/novel/new`, `/novel/[slug]`, `/novel/[slug]/write`)**: 장편 시리즈 소설 전용 라우트입니다. `/novel/[slug]/write`는 **PC 2분할 집필실**(좌측 장편 에디터 + 우측 창고 참고 서랍: 전체·아이디어·메모·로케 사진·독후감·웹툰 연습·이전 화 조회/본문 불러오기) 구조를 유지하세요.
+  - **`/[category]`**: `novel`을 제외한 나머지 4개 카테고리(`idea`, `location`, `webtoon`, `review`)만 처리합니다. (기존 `/memo` 경로는 `/idea`로 리다이렉트되며, `GET /api/entries?category=idea`는 과거 `"memo"` 기록도 함께 조회합니다.)
 - **`src/app/read/` (`/read/[slug]`, `/read/[slug]/[episode]`)**: 친구에게 링크로 공유하는 **독자 전용 서재**입니다.
   - 작업실 사이드바(메모·아이디어·웹툰 연습 등 개인 메뉴)는 절대 렌더링하지 않습니다.
   - `src/app/robots.ts` 및 루트 메타데이터의 `robots: { index: false, follow: false }` 설정으로 검색엔진 비노출(unlisted 링크 공유) 정책을 유지합니다.
@@ -22,7 +22,7 @@
   - 현재 설치된 `Button`은 `@base-ui/react/button` 기반이므로 `asChild` prop이 없습니다. `<Link>`를 버튼 모양으로 만들 때는 `buttonVariants(...)`를 `className`에 적용하거나 `render={<Link ... />}`를 사용하세요.
 - **테마 & 팔레트 (Bright Creator Studio)**:
   - `src/app/layout.tsx`의 `Noto_Sans_KR` + `Geist` 폰트 조합과 `src/app/globals.css`의 밝은 스튜디오 팔레트(`#f8fafc` 배경, `#4f46e5` 인디고 포인트, `#ffffff` 카드, `#e2e8f0` 경계선)를 사용합니다.
-  - 6개 창작 서랍은 `src/lib/categories.ts`의 파스텔 카드·선명한 아이콘 배지 토큰을 단일 출처로 사용합니다.
+  - 5개 창작 서랍은 `src/lib/categories.ts`의 파스텔 카드·선명한 아이콘 배지 토큰을 단일 출처로 사용합니다.
 - **데모 데이터 컨벤션**: Phase 2 DB 연결 전까지 사용하는 예시 작품/회차/창고 노트는 `src/lib/demo-data.ts`에서 관리하며, 화면에 예시 데이터임을 명시하세요.
 - **언어**: 모든 사용자 노출 UI 텍스트와 안내 문구는 **한국어**로 작성합니다.
 

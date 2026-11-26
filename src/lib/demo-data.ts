@@ -20,7 +20,7 @@ export interface DemoEpisode {
 
 export interface DemoGarageNote {
   id: string;
-  category: Extract<CategorySlug, "idea" | "location" | "memo">;
+  category: Extract<CategorySlug, "idea" | "location">;
   title: string;
   summary: string;
   detail: string;
@@ -167,7 +167,7 @@ export const DEMO_GARAGE_NOTES: readonly DemoGarageNote[] = [
   },
   {
     id: "memo-1",
-    category: "memo",
+    category: "idea",
     title: "밤 기차 소리 표현 메모",
     summary: "\"멀리서 들리는 경적은 마치 커다란 고래가 밤하늘을 향해 인사하는 것 같았다.\"",
     detail: "긴장감이 올라갈 때는 짧은 문장으로 끊고, 풍경을 보여줄 때는 소리/냄새 감각을 하나씩 섞어 쓰자.",
@@ -175,7 +175,7 @@ export const DEMO_GARAGE_NOTES: readonly DemoGarageNote[] = [
   },
   {
     id: "memo-2",
-    category: "memo",
+    category: "idea",
     title: "4화에서 꼭 넣을 떡밥 체크",
     summary: "할아버지의 항해 일지 첫 페이지에 적힌 좌표가 '안드로메다 정거장'이라는 사실.",
     detail: "차장이 모자를 벗었을 때 귀 뒤에 작은 나침반 문신이 보인다는 단서도 살짝 비추기.",

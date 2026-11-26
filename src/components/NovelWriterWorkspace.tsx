@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowDownToLine,
   ArrowLeft,
   BookOpen,
   CheckCircle2,
@@ -9,9 +10,14 @@ import {
   PanelRightClose,
   PanelRightOpen,
   PenLine,
+  Pin,
+  PinOff,
+  Plus,
   Save,
   Search,
   Sparkles,
+  X,
+  ZoomIn,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -28,22 +34,60 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { getCategoryBySlug } from "@/lib/categories";
 import { getImageUrl, type EntryDTO, type NovelDTO } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type DrawerTab = "idea" | "location" | "memo" | "prev";
+type DrawerTab = "all" | "idea" | "location" | "review" | "webtoon" | "prev";
 
 interface NovelWriterWorkspaceProps {
   slug: string;
   fallbackTitle: string;
 }
 
+interface ZoomedImageState {
+  url: string;
+  title: string;
+  place?: string | null;
+  caption?: string | null;
+  snippet: string;
+}
+
 const DRAWER_TABS: readonly { id: DrawerTab; label: string; emoji: string }[] = [
-  { id: "idea", label: "아이디어", emoji: "💡" },
+  { id: "all", label: "전체", emoji: "🗂️" },
+  { id: "idea", label: "아이디어·메모", emoji: "💡" },
   { id: "location", label: "로케 사진", emoji: "📷" },
-  { id: "memo", label: "메모", emoji: "📝" },
+  { id: "review", label: "독후감", emoji: "📚" },
+  { id: "webtoon", label: "웹툰 연습", emoji: "🎨" },
   { id: "prev", label: "이전 화", emoji: "📖" },
 ];
+
+function buildInsertSnippet(note: EntryDTO): string {
+  const firstImg = note.images?.[0];
+  const body = note.content.trim();
+  const normalizedCategory = note.category === "memo" ? "idea" : note.category;
+
+  if (normalizedCategory === "review") {
+    const bookMeta = [note.bookTitle, note.bookAuthor]
+      .filter(Boolean)
+      .join(" · ");
+    const header = bookMeta
+      ? `[독후감 참고: ${note.title} (${bookMeta})]`
+      : `[독후감 참고: ${note.title}]`;
+    return body ? `\n${header}\n${body}\n` : `\n${header}\n`;
+  }
+
+  if (normalizedCategory === "location" || normalizedCategory === "webtoon") {
+    const placeSuffix = firstImg?.place ? ` · ${firstImg.place}` : "";
+    const label = normalizedCategory === "location" ? "로케 참고" : "웹툰 참고";
+    const header = `[${label}: ${note.title}${placeSuffix}]`;
+    const details = [body, firstImg?.caption?.trim()].filter(Boolean).join("\n");
+    return details ? `\n${header}\n${details}\n` : `\n${header}\n`;
+  }
+
+  const header = `[참고: ${note.title}]`;
+  return body ? `\n${header}\n${body}\n` : `\n${header}\n`;
+}
 
 export function NovelWriterWorkspace({
   slug,
@@ -65,12 +109,23 @@ export function NovelWriterWorkspace({
 
   const [mode, setMode] = useState<"write" | "preview">("write");
   const [focusMode, setFocusMode] = useState(false);
-  const [activeTab, setActiveTab] = useState<DrawerTab>("idea");
+  const [activeTab, setActiveTab] = useState<DrawerTab>("all");
   const [drawerQuery, setDrawerQuery] = useState("");
   const [selectedNoteId, setSelectedNoteId] = useState<number | null>(null);
+  const [pinnedIds, setPinnedIds] = useState<number[]>([]);
+  const [drawerToast, setDrawerToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const [zoomedImage, setZoomedImage] = useState<ZoomedImageState | null>(null);
+
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
+  const [quickTitle, setQuickTitle] = useState("");
+  const [quickContent, setQuickContent] = useState("");
+  const [quickSaving, setQuickSaving] = useState(false);
+  const [quickError, setQuickError] = useState<string | null>(null);
 
   const [garageNotes, setGarageNotes] = useState<EntryDTO[]>([]);
-  const [notesLoading, setNotesLoading] = useState(false);
+  const [notesLoading, setNotesLoading] = useState(true);
 
   const [savingAction, setSavingAction] = useState<"draft" | "published" | null>(
     null
@@ -156,29 +211,50 @@ export function NovelWriterWorkspace({
   }, [slug, storageKey]);
 
   useEffect(() => {
-    if (activeTab === "prev") return;
     let active = true;
-    const timer = window.setTimeout(() => {
-      setNotesLoading(true);
-      fetch(`/api/entries?category=${activeTab}`, { cache: "no-store" })
-        .then(async (res) => {
-          const data = (await res.json()) as { entries?: EntryDTO[] };
-          if (!active) return;
-          if (res.ok) {
-            setGarageNotes(data.entries ?? []);
-          }
-          setNotesLoading(false);
-        })
-        .catch(() => {
-          if (!active) return;
-          setNotesLoading(false);
+
+    async function loadGarageNotes() {
+      try {
+        const res = await fetch("/api/entries?scope=garage", {
+          cache: "no-store",
         });
-    }, 0);
+        const data = (await res.json()) as { entries?: EntryDTO[] };
+        if (!active) return;
+        if (res.ok) {
+          setGarageNotes(data.entries ?? []);
+        }
+      } catch {
+        // Ignore garage fetch error
+      } finally {
+        if (active) setNotesLoading(false);
+      }
+    }
+
+    void loadGarageNotes();
+
     return () => {
       active = false;
-      window.clearTimeout(timer);
     };
-  }, [activeTab]);
+  }, []);
+
+  useEffect(() => {
+    if (!zoomedImage) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setZoomedImage(null);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [zoomedImage]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   const displayNovelTitle = novel?.title ?? fallbackTitle;
   const displayEpisodeNumber = episodeNumber ?? episodes.length + 1;
@@ -192,16 +268,32 @@ export function NovelWriterWorkspace({
   const filteredNotes = useMemo(() => {
     if (activeTab === "prev") return [];
     const q = drawerQuery.trim().toLowerCase();
-    return garageNotes.filter((note) => {
-      if (note.category !== activeTab) return false;
+    const matched = garageNotes.filter((note) => {
+      const normalizedCat = note.category === "memo" ? "idea" : note.category;
+      if (activeTab !== "all" && normalizedCat !== activeTab) return false;
       if (!q) return true;
       return (
         note.title.toLowerCase().includes(q) ||
         note.content.toLowerCase().includes(q) ||
-        note.tags.some((t) => t.toLowerCase().includes(q))
+        note.tags.some((t) => t.toLowerCase().includes(q)) ||
+        (note.bookTitle?.toLowerCase().includes(q) ?? false) ||
+        (note.bookAuthor?.toLowerCase().includes(q) ?? false) ||
+        (note.images?.some(
+          (img) =>
+            (img.place?.toLowerCase().includes(q) ?? false) ||
+            (img.caption?.toLowerCase().includes(q) ?? false)
+        ) ??
+          false)
       );
     });
-  }, [activeTab, drawerQuery, garageNotes]);
+
+    if (pinnedIds.length === 0) return matched;
+    const pinnedSet = new Set(pinnedIds);
+    return [
+      ...matched.filter((n) => pinnedSet.has(n.id)),
+      ...matched.filter((n) => !pinnedSet.has(n.id)),
+    ];
+  }, [activeTab, drawerQuery, garageNotes, pinnedIds]);
 
   const prevEpisode = useMemo(() => {
     if (episodes.length === 0) return null;
@@ -294,6 +386,75 @@ export function NovelWriterWorkspace({
       setSaveError("저장 중 네트워크 오류가 발생했습니다.");
     } finally {
       setSavingAction(null);
+    }
+  }
+
+  function showDrawerToast(msg: string) {
+    setDrawerToast(msg);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setDrawerToast(null);
+      toastTimerRef.current = null;
+    }, 2500);
+  }
+
+  function handlePullSnippet(snippet: string) {
+    if (mode !== "write") {
+      setMode("write");
+    }
+    insertSnippet(snippet);
+    showDrawerToast("창고 내용을 본문에 불러왔어요!");
+  }
+
+  function togglePin(noteId: number) {
+    setPinnedIds((prev) =>
+      prev.includes(noteId)
+        ? prev.filter((id) => id !== noteId)
+        : [noteId, ...prev]
+    );
+  }
+
+  async function handleQuickAddSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setQuickError(null);
+    if (!quickTitle.trim() && !quickContent.trim()) {
+      setQuickError("제목이나 내용 중 하나는 입력해 주세요.");
+      return;
+    }
+
+    setQuickSaving(true);
+    try {
+      const res = await fetch("/api/entries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category: "idea",
+          title: quickTitle.trim() || "집필 중 빠른 메모",
+          content: quickContent.trim(),
+          status: "draft",
+          tags: ["집필중메모"],
+        }),
+      });
+      const data = (await res.json()) as { entry?: EntryDTO; error?: string };
+      if (!res.ok || !data.entry) {
+        setQuickError(data.error ?? "빠른 메모 저장에 실패했습니다.");
+        return;
+      }
+
+      setGarageNotes((prev) => [data.entry!, ...prev]);
+      setQuickTitle("");
+      setQuickContent("");
+      setShowQuickAdd(false);
+      if (activeTab === "prev") {
+        setActiveTab("idea");
+      }
+      showDrawerToast("새 아이디어·메모를 창고에 저장했어요!");
+    } catch {
+      setQuickError("저장 중 네트워크 오류가 발생했습니다.");
+    } finally {
+      setQuickSaving(false);
     }
   }
 
@@ -479,7 +640,7 @@ export function NovelWriterWorkspace({
           className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-2.5 min-h-10 text-xs font-semibold text-indigo-700"
         >
           <span>🧰</span>
-          <span>창고 참고 서랍(아이디어·로케·이전 화) 바로 보기 ↓</span>
+          <span>창고 참고 서랍(아이디어·로케·독후감·이전 화) 바로 보기 ↓</span>
         </a>
       </div>
 
@@ -641,19 +802,88 @@ export function NovelWriterWorkspace({
           >
             <Card className="rounded-3xl border border-slate-200 bg-white ring-0 shadow-sm">
               <CardHeader className="pb-3 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <CardTitle className="text-base font-bold text-slate-900 flex items-center gap-1.5">
                     <span>🧰</span>
                     <span>창고 참고 서랍</span>
                   </CardTitle>
-                  <Badge className="bg-indigo-50 text-indigo-700 text-[10px]">
-                    실시간 창고
-                  </Badge>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowQuickAdd((v) => !v);
+                      setQuickError(null);
+                    }}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                      showQuickAdd
+                        ? "bg-slate-200 text-slate-700"
+                        : "bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                    )}
+                  >
+                    {showQuickAdd ? (
+                      <>
+                        <X className="h-3 w-3" />
+                        <span>닫기</span>
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="h-3 w-3" />
+                        <span>빠른 메모</span>
+                      </>
+                    )}
+                  </button>
                 </div>
                 <CardDescription className="text-xs leading-relaxed text-slate-500">
-                  집필 화면을 나가지 않고 저장한 아이디어·로케 사진·이전 회차를
-                  바로 확인하세요.
+                  아이디어·메모·로케 사진·독후감·웹툰 연습을 보면서 필요한 내용을
+                  바로 본문으로 불러오세요.
                 </CardDescription>
+
+                {drawerToast && (
+                  <div className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    <span>{drawerToast}</span>
+                  </div>
+                )}
+
+                {showQuickAdd && (
+                  <form
+                    onSubmit={handleQuickAddSubmit}
+                    className="rounded-2xl border border-amber-200 bg-amber-50/50 p-3 space-y-2"
+                  >
+                    <p className="text-[11px] font-bold text-amber-950">
+                      💡 새 아이디어·메모 바로 저장
+                    </p>
+                    <Input
+                      type="text"
+                      value={quickTitle}
+                      onChange={(e) => setQuickTitle(e.target.value)}
+                      placeholder="제목 (예: 3화 복선 메모)"
+                      className="h-8 rounded-lg bg-white text-xs"
+                    />
+                    <Textarea
+                      value={quickContent}
+                      onChange={(e) => setQuickContent(e.target.value)}
+                      rows={3}
+                      placeholder="집필 중 떠오른 설정이나 대사를 적어두세요..."
+                      className="min-h-16 rounded-lg bg-white text-xs"
+                    />
+                    {quickError && (
+                      <p className="text-[11px] font-medium text-rose-600">
+                        {quickError}
+                      </p>
+                    )}
+                    <div className="flex justify-end gap-1.5">
+                      <Button
+                        type="submit"
+                        size="xs"
+                        disabled={quickSaving}
+                        className="rounded-lg bg-amber-500 text-white hover:bg-amber-600"
+                      >
+                        {quickSaving ? "저장 중..." : "창고에 저장"}
+                      </Button>
+                    </div>
+                  </form>
+                )}
 
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -661,7 +891,7 @@ export function NovelWriterWorkspace({
                     type="search"
                     value={drawerQuery}
                     onChange={(e) => setDrawerQuery(e.target.value)}
-                    placeholder="캐릭터·장소·메모 검색..."
+                    placeholder="캐릭터·장소·책제목·태그 검색..."
                     className="h-10 rounded-xl bg-slate-50 pl-8 text-base sm:text-xs"
                   />
                 </div>
@@ -727,92 +957,227 @@ export function NovelWriterWorkspace({
                   </p>
                 ) : filteredNotes.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500 space-y-2">
-                    <p>등록된 창고 자료가 아직 없습니다.</p>
+                    <p>
+                      {drawerQuery.trim()
+                        ? "검색어와 일치하는 자료가 없습니다."
+                        : "등록된 창고 자료가 아직 없습니다."}
+                    </p>
                     <Link
-                      href={`/${activeTab}/new`}
+                      href={
+                        activeTab === "all" ? "/idea/new" : `/${activeTab}/new`
+                      }
                       className="inline-block font-semibold text-indigo-600 hover:underline"
                     >
-                      + 새 {DRAWER_TABS.find((t) => t.id === activeTab)?.label}{" "}
+                      + 새{" "}
+                      {activeTab === "all"
+                        ? "아이디어·메모"
+                        : DRAWER_TABS.find((t) => t.id === activeTab)?.label}{" "}
                       추가하기
                     </Link>
                   </div>
                 ) : (
-                  filteredNotes.map((note) => {
-                    const expanded = selectedNoteId === note.id;
-                    const firstImg = note.images?.[0];
-                    const imgUrl = getImageUrl(firstImg?.blobKey);
+                  <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-0.5">
+                    {filteredNotes.map((note) => {
+                      const expanded = selectedNoteId === note.id;
+                      const isPinned = pinnedIds.includes(note.id);
+                      const firstImg = note.images?.[0];
+                      const imgUrl = getImageUrl(firstImg?.blobKey);
+                      const cat = getCategoryBySlug(note.category);
+                      const normalizedCat =
+                        note.category === "memo" ? "idea" : note.category;
 
-                    return (
-                      <button
-                        key={note.id}
-                        type="button"
-                        onClick={() =>
-                          setSelectedNoteId(expanded ? null : note.id)
-                        }
-                        className={cn(
-                          "w-full text-left rounded-2xl border p-3.5 transition-all",
-                          expanded
-                            ? "border-indigo-300 bg-indigo-50/40 shadow-xs"
-                            : "border-slate-200 bg-slate-50/50 hover:border-slate-300 hover:bg-white"
-                        )}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="text-xs font-bold text-slate-900">
-                            {note.title}
-                          </p>
-                          <Sparkles className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
-                        </div>
-                        {imgUrl && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={imgUrl}
-                            alt={note.title}
-                            className="mt-2 h-28 w-full rounded-xl object-cover border border-slate-200"
-                          />
-                        )}
-                        <p
+                      return (
+                        <div
+                          key={note.id}
                           className={cn(
-                            "mt-1.5 text-xs leading-relaxed text-slate-600",
-                            !expanded && "line-clamp-2"
+                            "rounded-2xl border p-3.5 transition-all space-y-2",
+                            isPinned
+                              ? "border-amber-300 bg-amber-50/40 shadow-xs"
+                              : expanded
+                                ? "border-indigo-300 bg-indigo-50/40 shadow-xs"
+                                : "border-slate-200 bg-slate-50/50 hover:border-slate-300 hover:bg-white"
                           )}
                         >
-                          {note.content}
-                        </p>
-                        {expanded && firstImg?.place && (
-                          <p className="mt-1.5 text-[11px] font-semibold text-sky-700">
-                            📍 장소: {firstImg.place}
-                          </p>
-                        )}
-                        {note.tags.length > 0 && (
-                          <div className="mt-2 flex flex-wrap gap-1">
-                            {note.tags.map((tag) => (
-                              <span
-                                key={tag}
-                                className="rounded-md bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-500 border border-slate-200/70"
-                              >
-                                #{tag}
-                              </span>
-                            ))}
+                          <div className="flex items-start justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSelectedNoteId(expanded ? null : note.id)
+                              }
+                              className="flex-1 text-left space-y-1"
+                            >
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {cat && (
+                                  <span
+                                    className={cn(
+                                      "inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                                      cat.badgeClass
+                                    )}
+                                  >
+                                    <span>{cat.emoji}</span>
+                                    <span>{cat.label}</span>
+                                  </span>
+                                )}
+                                {isPinned && (
+                                  <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                    고정됨
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs font-bold text-slate-900">
+                                {note.title}
+                              </p>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => togglePin(note.id)}
+                              title={isPinned ? "고정 해제" : "상단에 고정"}
+                              aria-label={isPinned ? "고정 해제" : "상단에 고정"}
+                              className={cn(
+                                "rounded-lg p-1.5 text-xs transition-colors shrink-0",
+                                isPinned
+                                  ? "bg-amber-100 text-amber-700 hover:bg-amber-200"
+                                  : "text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                              )}
+                            >
+                              {isPinned ? (
+                                <PinOff className="h-3.5 w-3.5" />
+                              ) : (
+                                <Pin className="h-3.5 w-3.5" />
+                              )}
+                            </button>
                           </div>
-                        )}
-                      </button>
-                    );
-                  })
+
+                          {imgUrl && (
+                            <div className="relative group">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={imgUrl}
+                                alt={note.title}
+                                onClick={() =>
+                                  setZoomedImage({
+                                    url: imgUrl,
+                                    title: note.title,
+                                    place: firstImg?.place,
+                                    caption: firstImg?.caption,
+                                    snippet: buildInsertSnippet(note),
+                                  })
+                                }
+                                className="h-28 w-full cursor-zoom-in rounded-xl object-cover border border-slate-200"
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setZoomedImage({
+                                    url: imgUrl,
+                                    title: note.title,
+                                    place: firstImg?.place,
+                                    caption: firstImg?.caption,
+                                    snippet: buildInsertSnippet(note),
+                                  })
+                                }
+                                className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-lg bg-slate-900/75 px-2 py-1 text-[10px] font-semibold text-white hover:bg-slate-900 transition-colors"
+                              >
+                                <ZoomIn className="h-3 w-3" />
+                                <span>크게 보기</span>
+                              </button>
+                            </div>
+                          )}
+
+                          {normalizedCat === "review" &&
+                            (note.bookTitle || note.bookAuthor) && (
+                              <p className="text-[11px] font-semibold text-purple-700">
+                                📖 {note.bookTitle || "도서"}
+                                {note.bookAuthor ? ` · ${note.bookAuthor}` : ""}
+                              </p>
+                            )}
+
+                          {firstImg?.place && (
+                            <p className="text-[11px] font-semibold text-sky-700">
+                              📍 장소: {firstImg.place}
+                            </p>
+                          )}
+
+                          {note.content && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSelectedNoteId(expanded ? null : note.id)
+                              }
+                              className="w-full text-left"
+                            >
+                              <p
+                                className={cn(
+                                  "text-xs leading-relaxed text-slate-600 whitespace-pre-line",
+                                  !expanded && "line-clamp-3"
+                                )}
+                              >
+                                {note.content}
+                              </p>
+                            </button>
+                          )}
+
+                          {expanded && firstImg?.caption && (
+                            <p className="text-[11px] text-slate-500 bg-white/80 rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+                              💬 {firstImg.caption}
+                            </p>
+                          )}
+
+                          {note.tags.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {note.tags.map((tag) => (
+                                <span
+                                  key={tag}
+                                  className="rounded-md bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-500 border border-slate-200/70"
+                                >
+                                  #{tag}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/60">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handlePullSnippet(buildInsertSnippet(note))
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors"
+                            >
+                              <ArrowDownToLine className="h-3 w-3" />
+                              <span>본문에 불러오기</span>
+                            </button>
+
+                            <Link
+                              href={`/${normalizedCat}/${note.id}`}
+                              className="text-[11px] font-medium text-slate-400 hover:text-indigo-600 transition-colors"
+                            >
+                              상세 열기 →
+                            </Link>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
 
                 <Separator className="my-2" />
 
-                <div className="flex items-center justify-between text-[11px] text-slate-500">
-                  <span>전체 서랍으로 이동:</span>
-                  <div className="flex gap-2 font-semibold">
-                    <Link href="/idea" className="hover:text-indigo-600">
-                      아이디어
+                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                  <span className="shrink-0">서랍 이동:</span>
+                  <div className="flex flex-wrap justify-end gap-2 font-semibold">
+                    <Link href="/idea" className="hover:text-amber-700">
+                      아이디어·메모
                     </Link>
                     <Link href="/location" className="hover:text-sky-600">
                       로케
                     </Link>
-                    <Link href="/memo" className="hover:text-emerald-600">
-                      메모
+                    <Link href="/review" className="hover:text-purple-600">
+                      독후감
+                    </Link>
+                    <Link href="/webtoon" className="hover:text-rose-600">
+                      웹툰
                     </Link>
                   </div>
                 </div>
@@ -821,6 +1186,78 @@ export function NovelWriterWorkspace({
           </aside>
         )}
       </div>
+
+      {zoomedImage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={zoomedImage.title}
+          onClick={() => setZoomedImage(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  {zoomedImage.title}
+                </h3>
+                {zoomedImage.place && (
+                  <p className="text-xs font-medium text-sky-700">
+                    📍 {zoomedImage.place}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setZoomedImage(null)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                aria-label="닫기"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="bg-slate-950 flex items-center justify-center max-h-[65vh] overflow-hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={zoomedImage.url}
+                alt={zoomedImage.title}
+                className="max-h-[65vh] w-auto object-contain"
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-slate-50">
+              <p className="text-xs text-slate-600">
+                {zoomedImage.caption || "집필 참고용 이미지입니다."}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    handlePullSnippet(zoomedImage.snippet);
+                    setZoomedImage(null);
+                  }}
+                  className="rounded-xl bg-indigo-600 text-white hover:bg-indigo-700"
+                >
+                  <ArrowDownToLine className="h-3.5 w-3.5" />
+                  <span>설명을 본문에 불러오기</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setZoomedImage(null)}
+                  className="rounded-xl bg-white"
+                >
+                  닫기
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

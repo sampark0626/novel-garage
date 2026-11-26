@@ -68,7 +68,8 @@ export function HomeDashboardClient() {
   const countByCategory = useMemo(() => {
     const map = new Map<string, number>();
     for (const e of entries) {
-      map.set(e.category, (map.get(e.category) ?? 0) + 1);
+      const normalized = e.category === "memo" ? "idea" : e.category;
+      map.set(normalized, (map.get(normalized) ?? 0) + 1);
     }
     return map;
   }, [entries]);
@@ -282,7 +283,7 @@ export function HomeDashboardClient() {
             </p>
           </div>
           <Badge variant="secondary" className="rounded-full">
-            6개 창작 공간
+            5개 창작 공간
           </Badge>
         </div>
 
@@ -389,13 +390,15 @@ export function HomeDashboardClient() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {recentFeed.map((item) => {
-              const cat = getCategoryBySlug(item.category);
+              const normalizedCat =
+                item.category === "memo" ? "idea" : item.category;
+              const cat = getCategoryBySlug(normalizedCat);
               const matchedNovel =
                 item.novelId !== null ? novelById.get(item.novelId) : undefined;
               const href =
-                item.category === "novel" && matchedNovel
+                normalizedCat === "novel" && matchedNovel
                   ? `/novel/${matchedNovel.slug}`
-                  : `/${item.category}/${item.id}`;
+                  : `/${normalizedCat}/${item.id}`;
 
               return (
                 <Link key={item.id} href={href} className="group">

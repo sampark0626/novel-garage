@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, max } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, max, ne } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { entries, images, novels } from "@/db/schema";
@@ -9,8 +9,9 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const category = searchParams.get("category");
   const novelIdParam = searchParams.get("novelId");
+  const scope = searchParams.get("scope");
 
-  if (category && !isValidCategory(category)) {
+  if (category && !isValidCategory(category) && category !== "memo") {
     return NextResponse.json(
       { error: "유효하지 않은 카테고리입니다." },
       { status: 400 }
@@ -18,6 +19,7 @@ export async function GET(request: Request) {
   }
 
   const requiresAuthor =
+    scope === "garage" ||
     (category !== null && category !== "novel") ||
     (category === null && novelIdParam === null);
 
@@ -39,7 +41,12 @@ export async function GET(request: Request) {
   try {
     const db = getDb();
     const conditions = [];
-    if (category) {
+    if (scope === "garage") {
+      conditions.push(ne(entries.category, "novel"));
+    }
+    if (category === "idea" || category === "memo") {
+      conditions.push(inArray(entries.category, ["idea", "memo"]));
+    } else if (category) {
       conditions.push(eq(entries.category, category));
     }
     if (novelId !== null) {

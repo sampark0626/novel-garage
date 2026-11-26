@@ -26,7 +26,7 @@ export interface EntryImageDTO {
 
 export interface EntryDTO {
   id: number;
-  category: CategorySlug;
+  category: CategorySlug | "memo";
   novelId: number | null;
   title: string;
   content: string;
