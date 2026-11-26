@@ -1,36 +1,80 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Novel Garage (나의 창작 창고)
 
-## Getting Started
+소설가를 꿈꾸는 아들이 자신의 소설을 연재하고, 창작의 모든 재료를 차곡차곡 모을 수 있는 개인 창작 공간입니다.
 
-First, run the development server:
+- 📖 **연재 소설**: 회차별로 연재하는 나만의 소설
+- 💡 **창작 아이디어**: 떠오른 설정·캐릭터·플롯 기록
+- 📷 **로케 사진**: 여행지나 책 속에서 발견한 장면 사진 스크랩
+- 📝 **메모**: 짧은 문장과 생각의 조각
+- 🎨 **웹툰 연습**: 그림·콘티 연습 기록
+- 📚 **독후감**: 읽은 책에 대한 감상과 영감
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## 폴더 구조
+
+```text
+novel-garage/
+├── netlify.toml                  # Netlify 빌드 및 배포 설정
+├── drizzle.config.ts             # Drizzle Kit (Netlify DB 마이그레이션 출력 경로 지정)
+├── netlify/database/migrations/  # PostgreSQL 스키마 마이그레이션 SQL
+├── docs/
+│   └── ROADMAP.md                # 단계별 개발 로드맵
+└── src/
+    ├── app/
+    │   ├── layout.tsx            # 공통 레이아웃 및 카테고리 네비게이션
+    │   ├── page.tsx              # 홈 (소개, 6개 창작 서랍, 최근 기록)
+    │   ├── [category]/           # 카테고리별 목록 / 새 기록 / 상세 화면
+    │   └── api/                  # entries, images API 라우트 스텁
+    ├── components/
+    │   └── GarageNav.tsx         # 데스크톱 사이드바 / 모바일 상단 네비게이션
+    ├── db/
+    │   ├── schema.ts             # entries, images 테이블 정의
+    │   └── index.ts              # Drizzle + Netlify Database 클라이언트
+    └── lib/
+        ├── categories.ts         # 6개 카테고리 메타 정보
+        └── blobs.ts              # Netlify Blobs 이미지 스토어 헬퍼
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 로컬 실행 방법
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 1) UI 화면만 먼저 확인하기
+```bash
+npm install
+npm run dev
+```
+브라우저에서 `http://localhost:3000`으로 접속하면 메뉴와 화면 골격을 확인할 수 있습니다.
 
-## Learn More
+### 2) Netlify DB + Blobs까지 로컬에서 실행하기
+Netlify 로컬 개발 환경(`netlify dev`)을 사용하려면 Netlify CLI가 필요합니다.
+```bash
+npm install -g netlify-cli
+netlify dev
+```
+로컬 데이터베이스에 마이그레이션을 적용하려면:
+```bash
+netlify database migrations apply
+```
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Netlify 배포 안내 (추후 진행)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+> ⚠️ **안내**: Netlify Database는 Credit 기반 요금제(Credit-based plan)에서 사용할 수 있으며, 활성 데이터베이스는 컴퓨트·트래픽에 따라 크레딧이 소모됩니다.
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Netlify 로그인 및 프로젝트 연결:
+   ```bash
+   netlify login
+   netlify init
+   ```
+2. 프리뷰 배포로 먼저 확인 (권장):
+   ```bash
+   netlify deploy
+   ```
+3. 이상이 없으면 프로덕션 배포:
+   ```bash
+   netlify deploy --prod
+   ```
+   배포 시 `netlify/database/migrations/`의 SQL 파일이 자동으로 적용됩니다.
