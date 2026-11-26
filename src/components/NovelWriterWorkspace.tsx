@@ -232,7 +232,7 @@ export function NovelWriterWorkspace({
             variant="outline"
             size="sm"
             onClick={handleSaveDraft}
-            className="rounded-xl h-9 bg-white font-semibold"
+            className="rounded-xl min-h-10 h-10 bg-white font-semibold"
           >
             <Save className="h-4 w-4 text-indigo-600" />
             <span>임시저장</span>
@@ -242,12 +242,22 @@ export function NovelWriterWorkspace({
             type="button"
             size="sm"
             disabled
-            className="rounded-xl h-9 font-semibold"
+            className="rounded-xl min-h-10 h-10 font-semibold"
             title="Phase 2 DB 연동 후 활성화됩니다"
           >
             <span>친구 공개 발행 (DB 연동 예정)</span>
           </Button>
         </div>
+      </div>
+
+      <div className="lg:hidden">
+        <a
+          href="#writer-reference-drawer"
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-2.5 min-h-10 text-xs font-semibold text-indigo-700"
+        >
+          <span>🧰</span>
+          <span>창고 참고 서랍(아이디어·로케·이전 화) 바로 보기 ↓</span>
+        </a>
       </div>
 
       <div
@@ -339,7 +349,7 @@ export function NovelWriterWorkspace({
                     onChange={(e) => setAuthorNote(e.target.value)}
                     rows={3}
                     placeholder="예: 이번 화는 지난주 여행에서 찍은 기차역 사진을 떠올리며 썼어요!"
-                    className="min-h-20 rounded-xl border-slate-200 bg-indigo-50/30 px-3.5 py-2.5 text-sm"
+                    className="min-h-20 rounded-xl border-slate-200 bg-indigo-50/30 px-3.5 py-2.5 text-base sm:text-sm"
                   />
                 </div>
               </>
@@ -397,7 +407,10 @@ export function NovelWriterWorkspace({
         </Card>
 
         {!focusMode && (
-          <aside className="w-full lg:w-[340px] lg:shrink-0 lg:sticky lg:top-6 space-y-4">
+          <aside
+            id="writer-reference-drawer"
+            className="w-full lg:w-[340px] lg:shrink-0 lg:sticky lg:top-6 space-y-4 scroll-mt-20"
+          >
             <Card className="rounded-3xl border border-slate-200 bg-white ring-0 shadow-sm">
               <CardHeader className="pb-3 space-y-3">
                 <div className="flex items-center justify-between">
@@ -421,7 +434,7 @@ export function NovelWriterWorkspace({
                     value={drawerQuery}
                     onChange={(e) => setDrawerQuery(e.target.value)}
                     placeholder="캐릭터·장소·메모 검색..."
-                    className="h-9 rounded-xl bg-slate-50 pl-8 text-xs"
+                    className="h-10 rounded-xl bg-slate-50 pl-8 text-base sm:text-xs"
                   />
                 </div>
 

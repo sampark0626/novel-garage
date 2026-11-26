@@ -353,16 +353,16 @@ export function MembersManager() {
                           }))
                         }
                         placeholder="실명 2자 이상 입력 또는 확인"
-                        className="h-9 rounded-xl bg-white text-sm"
+                        className="h-10 rounded-xl bg-white text-base sm:text-sm"
                       />
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
                       <Button
                         type="button"
                         size="sm"
                         disabled={busyId === member.id || !canApprove}
                         onClick={() => void handleAction(member, "approve")}
-                        className="h-9 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700"
+                        className="flex-1 sm:flex-none min-h-10 h-10 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700"
                       >
                         <UserCheck className="h-3.5 w-3.5" />
                         <span>실명으로 승인</span>
@@ -373,7 +373,7 @@ export function MembersManager() {
                         size="sm"
                         disabled={busyId === member.id}
                         onClick={() => void handleAction(member, "delete")}
-                        className="h-9 rounded-xl text-rose-600 hover:bg-rose-50"
+                        className="min-h-10 h-10 rounded-xl text-rose-600 hover:bg-rose-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         <span>삭제</span>

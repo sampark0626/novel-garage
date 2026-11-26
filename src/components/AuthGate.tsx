@@ -131,7 +131,7 @@ export function AuthGate({ requireRole, children }: AuthGateProps) {
                   value={invitePassword}
                   onChange={(e) => setInvitePassword(e.target.value)}
                   placeholder="비밀번호를 입력하세요"
-                  className="h-10 rounded-xl"
+                  className="h-11 rounded-xl text-base sm:text-sm"
                 />
               </div>
               {inviteError && (
@@ -304,7 +304,7 @@ export function AuthGate({ requireRole, children }: AuthGateProps) {
                   value={realNameValue}
                   onChange={(e) => setRealNameDraft(e.target.value)}
                   placeholder="예: 홍길동"
-                  className="h-10 rounded-xl bg-white"
+                  className="h-11 rounded-xl bg-white text-base sm:text-sm"
                 />
               </div>
               <div className="space-y-1.5">
@@ -318,7 +318,7 @@ export function AuthGate({ requireRole, children }: AuthGateProps) {
                   value={relationValue}
                   onChange={(e) => setRelationDraft(e.target.value)}
                   placeholder="예: 5학년 2반 친구, 사촌"
-                  className="h-10 rounded-xl bg-white"
+                  className="h-11 rounded-xl bg-white text-base sm:text-sm"
                 />
               </div>
 

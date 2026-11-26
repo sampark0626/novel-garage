@@ -33,7 +33,7 @@ export function UserStatusBadge() {
       >
         {isAuthor ? "작가" : "친구"}
       </Badge>
-      <span className="max-w-28 truncate text-[11px] font-medium text-slate-600">
+      <span className="max-w-20 sm:max-w-28 truncate text-[11px] font-medium text-slate-600">
         {displayName}
       </span>
       <Button

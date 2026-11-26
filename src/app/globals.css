@@ -45,6 +45,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-noto-sans-kr), var(--font-geist-sans), "Malgun Gothic", sans-serif;
+  --font-serif: var(--font-noto-serif-kr), "Batang", Georgia, serif;
   --font-mono: var(--font-geist-mono), monospace;
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -85,13 +86,36 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+html {
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
+  overflow-x: clip;
   font-family: var(--font-sans);
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 .bg-studio-dots {
   background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
   background-size: 20px 20px;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.prose-novel {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
 }
 
 .dark {

@@ -149,35 +149,38 @@ export function GarageMobileHeader() {
   const pathname = usePathname();
 
   return (
-    <header className="md:hidden sticky top-0 z-20 border-b border-border bg-white/90 backdrop-blur">
-      <div className="flex items-center justify-between px-4 py-3">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white">
+    <header className="md:hidden sticky top-0 z-20 border-b border-border bg-white/95 backdrop-blur">
+      <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+        <Link href="/" className="flex items-center gap-2 min-w-0">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white">
             <Sparkles className="h-4 w-4" />
           </span>
-          <span className="font-bold tracking-tight text-foreground">
+          <span className="font-bold tracking-tight text-foreground truncate">
             Novel Garage
           </span>
         </Link>
-        <Link
-          href="/novel/sample-novel/write"
-          className={cn(
-            buttonVariants({ size: "xs" }),
-            "rounded-full bg-indigo-600 text-white px-3 font-semibold"
-          )}
-        >
-          ✍️ 이어 쓰기
-        </Link>
+        <div className="flex items-center gap-2 shrink-0">
+          <UserStatusBadge />
+          <Link
+            href="/novel/sample-novel/write"
+            className={cn(
+              buttonVariants({ size: "xs" }),
+              "min-h-8 rounded-full bg-indigo-600 text-white px-3 font-semibold"
+            )}
+          >
+            ✍️ 이어 쓰기
+          </Link>
+        </div>
       </div>
 
       <nav
-        className="flex items-center gap-1.5 overflow-x-auto px-4 pb-3"
+        className="no-scrollbar flex items-center gap-1.5 overflow-x-auto px-4 pb-2.5"
         aria-label="모바일 창작 메뉴"
       >
         <Link
           href="/"
           className={cn(
-            "shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
+            "shrink-0 inline-flex items-center min-h-9 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
             pathname === "/"
               ? "bg-indigo-600 text-white"
               : "bg-slate-100 text-slate-600"
@@ -193,7 +196,7 @@ export function GarageMobileHeader() {
               key={cat.slug}
               href={href}
               className={cn(
-                "shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
+                "shrink-0 inline-flex items-center min-h-9 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
                 active
                   ? "bg-indigo-600 text-white"
                   : "bg-slate-100 text-slate-600"
@@ -206,7 +209,7 @@ export function GarageMobileHeader() {
         <Link
           href="/members"
           className={cn(
-            "shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
+            "shrink-0 inline-flex items-center min-h-9 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
             pathname === "/members"
               ? "bg-indigo-600 text-white"
               : "bg-slate-100 text-slate-600"
