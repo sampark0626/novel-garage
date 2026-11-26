@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { novels } from "@/db/schema";
+import { requireRole } from "@/lib/server-auth";
 
 const ALLOWED_VISIBILITIES = new Set(["private", "unlisted", "public"]);
 const ALLOWED_STATUSES = new Set(["ongoing", "completed", "hiatus"]);
@@ -15,6 +16,9 @@ function sanitizeSlug(raw: string): string {
 }
 
 export async function GET(request: Request) {
+  const auth = await requireRole("reader");
+  if (!auth.ok) return auth.response;
+
   const { searchParams } = new URL(request.url);
   const slug = searchParams.get("slug");
 
@@ -54,6 +58,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireRole("author");
+  if (!auth.ok) return auth.response;
+
   try {
     const body = (await request.json()) as {
       title?: string;

@@ -2,8 +2,12 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { images } from "@/db/schema";
 import { getImageStore } from "@/lib/blobs";
+import { requireRole } from "@/lib/server-auth";
 
 export async function GET(request: Request) {
+  const auth = await requireRole("reader");
+  if (!auth.ok) return auth.response;
+
   const { searchParams } = new URL(request.url);
   const key = searchParams.get("key");
 
@@ -46,6 +50,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireRole("author");
+  if (!auth.ok) return auth.response;
+
   try {
     const formData = await request.formData();
     const file = formData.get("file");

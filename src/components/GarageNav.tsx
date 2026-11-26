@@ -3,6 +3,7 @@
 import { PenLine, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { UserStatusBadge } from "@/components/UserStatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { CATEGORIES } from "@/lib/categories";
@@ -91,7 +92,10 @@ export function GarageSidebar() {
         })}
       </nav>
 
-      <div className="p-4 pb-14 border-t border-sidebar-border">
+      <div className="p-4 pb-14 border-t border-sidebar-border space-y-3">
+        <div className="flex items-center justify-between px-1">
+          <UserStatusBadge />
+        </div>
         <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/90 to-sky-50/80 p-4 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-indigo-950">

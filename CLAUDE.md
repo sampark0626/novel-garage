@@ -35,7 +35,15 @@
 - **DB 초기화**: `src/db/index.ts`의 `getDb()`는 요청 핸들러 내부에서 지연 호출해야 합니다(빌드 시 `NETLIFY_DB_URL`이 없어도 빌드가 깨지지 않도록).
 - **마이그레이션 보호**: `netlify/database/migrations/` 아래에 이미 생성된 SQL 마이그레이션 파일은 수정·삭제·이름 변경하지 마세요. 스키마 변경 시 `npx drizzle-kit generate`로 새 마이그레이션을 추가합니다.
 
-## 5. 커밋 전 검증
+## 5. 인증 및 권한 분리 (`@netlify/identity`)
+- **허용 이메일 기반 Google 로그인**: `netlify/functions/identity.mts`가 `AUTHOR_EMAILS`, `ALLOWED_READER_EMAILS` 환경 변수를 검사하여 허용되지 않은 이메일의 가입/로그인을 `event.deny()`로 차단하고 `author` / `reader` 역할을 부여합니다.
+- **권한 경계**:
+  - `src/app/(studio)/layout.tsx`: `AuthGate requireRole="author"` (작가 전용)
+  - `src/app/read/layout.tsx`: `AuthGate requireRole="reader"` (초대된 친구 + 작가)
+  - `src/lib/server-auth.ts`: API 라우트(`/api/novels`, `/api/entries`, `/api/images`)의 `GET`은 `reader` 이상, `POST`는 `author` 전용으로 검사합니다.
+- **주의**: Netlify Identity는 로컬(`localhost` / `netlify dev`)에서는 동작하지 않으며, 역할(role) 변경은 다음 로그인 또는 세션 새로고침 시 반영됩니다.
+
+## 6. 커밋 전 검증
 작업 완료 후 커밋하기 전에 아래 명령이 모두 통과하는지 확인하세요.
 ```bash
 npm run lint
