@@ -252,11 +252,11 @@ export function NovelWriterWorkspace({
 
       <div
         className={cn(
-          "grid grid-cols-1 gap-6 items-start",
-          focusMode ? "lg:grid-cols-1" : "lg:grid-cols-[1fr_350px]"
+          "flex flex-col gap-6 items-start",
+          !focusMode && "lg:flex-row"
         )}
       >
-        <Card className="rounded-3xl border border-slate-200 bg-white ring-0 shadow-sm">
+        <Card className="w-full min-w-0 flex-1 rounded-3xl border border-slate-200 bg-white ring-0 shadow-sm">
           <CardContent className="p-6 sm:p-8 space-y-5">
             {mode === "write" ? (
               <>
@@ -397,7 +397,7 @@ export function NovelWriterWorkspace({
         </Card>
 
         {!focusMode && (
-          <aside className="lg:sticky lg:top-6 space-y-4">
+          <aside className="w-full lg:w-[340px] lg:shrink-0 lg:sticky lg:top-6 space-y-4">
             <Card className="rounded-3xl border border-slate-200 bg-white ring-0 shadow-sm">
               <CardHeader className="pb-3 space-y-3">
                 <div className="flex items-center justify-between">

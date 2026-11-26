@@ -91,7 +91,7 @@ export function GarageSidebar() {
         })}
       </nav>
 
-      <div className="p-4 border-t border-sidebar-border">
+      <div className="p-4 pb-14 border-t border-sidebar-border">
         <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/90 to-sky-50/80 p-4 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-indigo-950">
