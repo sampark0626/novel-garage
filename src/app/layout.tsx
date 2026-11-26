@@ -30,11 +30,11 @@ export default function RootLayout({
       lang="ko"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#faf7f2] text-[#231f1b]">
+      <body className="min-h-full bg-background text-foreground">
         <div className="min-h-screen flex flex-col md:flex-row">
           <Suspense
             fallback={
-              <aside className="hidden md:flex md:w-64 md:shrink-0 border-r border-[#e5dccf] bg-[#f5efe6]/70" />
+              <aside className="hidden md:flex md:w-64 md:shrink-0 border-r border-sidebar-border bg-sidebar/70" />
             }
           >
             <GarageSidebar />
@@ -42,7 +42,7 @@ export default function RootLayout({
           <div className="flex-1 flex flex-col min-w-0">
             <Suspense
               fallback={
-                <header className="md:hidden h-24 border-b border-[#e5dccf] bg-[#faf7f2]/95" />
+                <header className="md:hidden h-24 border-b border-border bg-background/95" />
               }
             >
               <GarageMobileHeader />

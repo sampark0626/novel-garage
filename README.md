@@ -15,6 +15,8 @@
 
 ```text
 novel-garage/
+├── components.json               # shadcn/ui 설정
+├── CLAUDE.md                     # Claude Code / AI 에이전트용 UI·개발 컨벤션
 ├── netlify.toml                  # Netlify 빌드 및 배포 설정
 ├── drizzle.config.ts             # Drizzle Kit (Netlify DB 마이그레이션 출력 경로 지정)
 ├── netlify/database/migrations/  # PostgreSQL 스키마 마이그레이션 SQL
@@ -27,13 +29,15 @@ novel-garage/
     │   ├── [category]/           # 카테고리별 목록 / 새 기록 / 상세 화면
     │   └── api/                  # entries, images API 라우트 스텁
     ├── components/
+    │   ├── ui/                   # shadcn/ui 기본 컴포넌트
     │   └── GarageNav.tsx         # 데스크톱 사이드바 / 모바일 상단 네비게이션
     ├── db/
     │   ├── schema.ts             # entries, images 테이블 정의
     │   └── index.ts              # Drizzle + Netlify Database 클라이언트
     └── lib/
         ├── categories.ts         # 6개 카테고리 메타 정보
-        └── blobs.ts              # Netlify Blobs 이미지 스토어 헬퍼
+        ├── blobs.ts              # Netlify Blobs 이미지 스토어 헬퍼
+        └── utils.ts              # cn() 등 공통 유틸리티
 ```
 
 ---

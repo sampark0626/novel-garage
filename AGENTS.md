@@ -7,3 +7,5 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+For UI component conventions (shadcn/ui, theme tokens, Korean copy, Next.js 16 Suspense boundaries, and migration rules), also follow [CLAUDE.md](./CLAUDE.md).
