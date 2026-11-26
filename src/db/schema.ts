@@ -1,13 +1,31 @@
 import { integer, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
+export const novels = pgTable("novels", {
+  id: serial("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  title: text("title").notNull(),
+  synopsis: text("synopsis").notNull().default(""),
+  genre: text("genre"),
+  coverBlobKey: text("cover_blob_key"),
+  visibility: text("visibility").notNull().default("unlisted"),
+  status: text("status").notNull().default("ongoing"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 export const entries = pgTable("entries", {
   id: serial("id").primaryKey(),
   category: text("category").notNull(),
+  novelId: integer("novel_id").references(() => novels.id, {
+    onDelete: "cascade",
+  }),
   title: text("title").notNull(),
   content: text("content").notNull().default(""),
   series: text("series"),
   episode: integer("episode"),
+  authorNote: text("author_note"),
+  wordCount: integer("word_count").notNull().default(0),
   bookTitle: text("book_title"),
   bookAuthor: text("book_author"),
   tags: text("tags")
@@ -30,6 +48,8 @@ export const images = pgTable("images", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export type Novel = typeof novels.$inferSelect;
+export type NewNovel = typeof novels.$inferInsert;
 export type Entry = typeof entries.$inferSelect;
 export type NewEntry = typeof entries.$inferInsert;
 export type ImageRecord = typeof images.$inferSelect;

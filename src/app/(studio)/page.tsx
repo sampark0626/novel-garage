@@ -28,7 +28,7 @@ export default function HomePage() {
         <p className="mt-3 max-w-2xl text-sm sm:text-base leading-relaxed text-muted-foreground">
           떠오른 문장, 여행길에 마주친 풍경 사진, 캐릭터 설정, 그림 연습과
           독서의 흔적까지. 흩어지기 쉬운 모든 창작의 재료를 한곳에 모아
-          나만의 이야기로 조립해 보세요.
+          나만의 장편 이야기로 조립하고 친구들에게 들려주세요.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Link
@@ -39,13 +39,23 @@ export default function HomePage() {
             )}
           >
             <span>📖</span>
-            <span>새 소설 쓰기</span>
+            <span>새 소설 작품 만들기</span>
+          </Link>
+          <Link
+            href="/novel"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "lg" }),
+              "rounded-xl bg-card px-4 py-2.5 h-auto font-semibold"
+            )}
+          >
+            <span>📚</span>
+            <span>내 소설 책장</span>
           </Link>
           <Link
             href="/idea/new"
             className={cn(
-              buttonVariants({ variant: "outline", size: "lg" }),
-              "rounded-xl bg-card px-4 py-2.5 h-auto font-semibold"
+              buttonVariants({ variant: "ghost", size: "lg" }),
+              "rounded-xl px-4 py-2.5 h-auto font-semibold"
             )}
           >
             <span>💡</span>

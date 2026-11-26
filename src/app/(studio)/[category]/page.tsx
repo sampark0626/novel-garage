@@ -7,9 +7,11 @@ import { CATEGORIES, getCategoryBySlug } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 
 export function generateStaticParams() {
-  return CATEGORIES.map((category) => ({
-    category: category.slug,
-  }));
+  return CATEGORIES.filter((category) => category.slug !== "novel").map(
+    (category) => ({
+      category: category.slug,
+    })
+  );
 }
 
 export default async function CategoryPage({
@@ -20,7 +22,7 @@ export default async function CategoryPage({
   const { category: slug } = await params;
   const category = getCategoryBySlug(slug);
 
-  if (!category) {
+  if (!category || category.slug === "novel") {
     notFound();
   }
 

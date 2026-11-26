@@ -14,7 +14,7 @@ async function EntryDetailContent({
   const { category: slug, id } = await params;
   const category = getCategoryBySlug(slug);
 
-  if (!category) {
+  if (!category || category.slug === "novel") {
     notFound();
   }
 

@@ -1,8 +1,8 @@
 # Novel Garage (나의 창작 창고)
 
-소설가를 꿈꾸는 아들이 자신의 소설을 연재하고, 창작의 모든 재료를 차곡차곡 모을 수 있는 개인 창작 공간입니다.
+소설가를 꿈꾸는 아들이 PC에서 장편 시리즈 소설을 집필하고, 창작의 모든 재료를 차곡차곡 모으며, 완성한 회차를 친구들에게 링크로 공유할 수 있는 개인 창작 공간입니다.
 
-- 📖 **연재 소설**: 회차별로 연재하는 나만의 소설
+- 📖 **연재 소설**: 장편 시리즈 책장, PC 2분할 집필실(본문 + 창고 참고 서랍), 친구 공유용 읽기 뷰어 (`/read/[slug]`)
 - 💡 **창작 아이디어**: 떠오른 설정·캐릭터·플롯 기록
 - 📷 **로케 사진**: 여행지나 책 속에서 발견한 장면 사진 스크랩
 - 📝 **메모**: 짧은 문장과 생각의 조각
@@ -24,15 +24,20 @@ novel-garage/
 │   └── ROADMAP.md                # 단계별 개발 로드맵
 └── src/
     ├── app/
-    │   ├── layout.tsx            # 공통 레이아웃 및 카테고리 네비게이션
-    │   ├── page.tsx              # 홈 (소개, 6개 창작 서랍, 최근 기록)
-    │   ├── [category]/           # 카테고리별 목록 / 새 기록 / 상세 화면
-    │   └── api/                  # entries, images API 라우트 스텁
+    │   ├── layout.tsx            # 루트 레이아웃 (한글, 폰트, 검색엔진 비노출 메타)
+    │   ├── robots.ts             # 검색엔진 크롤링 차단 (Disallow: /)
+    │   ├── (studio)/             # 작가 전용 작업실 (사이드바 포함)
+    │   │   ├── page.tsx          # 홈 (소개, 6개 창작 서랍, 최근 기록)
+    │   │   ├── novel/            # 장편 책장, 작품 생성, 회차 관리, PC 2분할 집필실
+    │   │   └── [category]/       # 나머지 5개 카테고리 목록 / 새 기록 / 상세 화면
+    │   ├── read/                 # 친구 공유 전용 독자 뷰어 (작업실 메뉴 제외)
+    │   │   └── [slug]/           # 작품 표지·목차 및 회차 읽기 페이지
+    │   └── api/                  # novels, entries, images API 라우트 스텁
     ├── components/
     │   ├── ui/                   # shadcn/ui 기본 컴포넌트
     │   └── GarageNav.tsx         # 데스크톱 사이드바 / 모바일 상단 네비게이션
     ├── db/
-    │   ├── schema.ts             # entries, images 테이블 정의
+    │   ├── schema.ts             # novels, entries, images 테이블 정의
     │   └── index.ts              # Drizzle + Netlify Database 클라이언트
     └── lib/
         ├── categories.ts         # 6개 카테고리 메타 정보
@@ -49,7 +54,7 @@ novel-garage/
 npm install
 npm run dev
 ```
-브라우저에서 `http://localhost:3000`으로 접속하면 메뉴와 화면 골격을 확인할 수 있습니다.
+브라우저에서 `http://localhost:3000`으로 접속하면 작업실 메뉴와 장편 집필실(`/novel/sample-novel/write`), 친구 공유 뷰어(`/read/sample-novel`) 골격을 확인할 수 있습니다.
 
 ### 2) Netlify DB + Blobs까지 로컬에서 실행하기
 Netlify 로컬 개발 환경(`netlify dev`)을 사용하려면 Netlify CLI가 필요합니다.

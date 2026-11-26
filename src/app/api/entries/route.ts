@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, max } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { entries } from "@/db/schema";
@@ -7,6 +7,7 @@ import { isValidCategory } from "@/lib/categories";
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const category = searchParams.get("category");
+  const novelIdParam = searchParams.get("novelId");
 
   if (category && !isValidCategory(category)) {
     return NextResponse.json(
@@ -15,15 +16,49 @@ export async function GET(request: Request) {
     );
   }
 
+  let novelId: number | null = null;
+  if (novelIdParam !== null) {
+    const parsed = Number(novelIdParam);
+    if (!Number.isInteger(parsed) || parsed <= 0) {
+      return NextResponse.json(
+        { error: "유효하지 않은 novelId입니다." },
+        { status: 400 }
+      );
+    }
+    novelId = parsed;
+  }
+
   try {
     const db = getDb();
-    const rows = category
-      ? await db
-          .select()
-          .from(entries)
-          .where(eq(entries.category, category))
-          .orderBy(desc(entries.createdAt))
-      : await db.select().from(entries).orderBy(desc(entries.createdAt));
+    const conditions = [];
+    if (category) {
+      conditions.push(eq(entries.category, category));
+    }
+    if (novelId !== null) {
+      conditions.push(eq(entries.novelId, novelId));
+    }
+
+    const whereClause =
+      conditions.length === 0
+        ? undefined
+        : conditions.length === 1
+          ? conditions[0]
+          : and(...conditions);
+
+    const rows =
+      novelId !== null
+        ? await db
+            .select()
+            .from(entries)
+            .where(whereClause)
+            .orderBy(asc(entries.episode), asc(entries.createdAt))
+        : whereClause
+          ? await db
+              .select()
+              .from(entries)
+              .where(whereClause)
+              .orderBy(desc(entries.createdAt))
+          : await db.select().from(entries).orderBy(desc(entries.createdAt));
 
     return NextResponse.json({ entries: rows });
   } catch (error) {
@@ -39,10 +74,12 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
       category?: string;
+      novelId?: number | null;
       title?: string;
       content?: string;
       series?: string | null;
       episode?: number | null;
+      authorNote?: string | null;
       bookTitle?: string | null;
       bookAuthor?: string | null;
       tags?: string[];
@@ -64,14 +101,35 @@ export async function POST(request: Request) {
     }
 
     const db = getDb();
+    const content = body.content ?? "";
+    const wordCount = content.trim().length;
+    const novelId =
+      typeof body.novelId === "number" &&
+      Number.isInteger(body.novelId) &&
+      body.novelId > 0
+        ? body.novelId
+        : null;
+
+    let episode = body.episode ?? null;
+    if (body.category === "novel" && novelId !== null && episode === null) {
+      const [row] = await db
+        .select({ maxEp: max(entries.episode) })
+        .from(entries)
+        .where(eq(entries.novelId, novelId));
+      episode = (row?.maxEp ?? 0) + 1;
+    }
+
     const [created] = await db
       .insert(entries)
       .values({
         category: body.category,
+        novelId,
         title: body.title.trim(),
-        content: body.content ?? "",
+        content,
         series: body.series ?? null,
-        episode: body.episode ?? null,
+        episode,
+        authorNote: body.authorNote ?? null,
+        wordCount,
         bookTitle: body.bookTitle ?? null,
         bookAuthor: body.bookAuthor ?? null,
         tags: Array.isArray(body.tags) ? body.tags : [],

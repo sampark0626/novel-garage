@@ -10,9 +10,11 @@ import { CATEGORIES, getCategoryBySlug } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 
 export function generateStaticParams() {
-  return CATEGORIES.map((category) => ({
-    category: category.slug,
-  }));
+  return CATEGORIES.filter((category) => category.slug !== "novel").map(
+    (category) => ({
+      category: category.slug,
+    })
+  );
 }
 
 export default async function NewCategoryEntryPage({
@@ -23,7 +25,7 @@ export default async function NewCategoryEntryPage({
   const { category: slug } = await params;
   const category = getCategoryBySlug(slug);
 
-  if (!category) {
+  if (!category || category.slug === "novel") {
     notFound();
   }
 
@@ -71,36 +73,6 @@ export default async function NewCategoryEntryPage({
                 className="h-10 rounded-xl bg-background/60 px-3.5"
               />
             </div>
-
-            {category.slug === "novel" && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-span-2 space-y-1.5">
-                  <Label htmlFor="series" className="font-semibold">
-                    작품(연재) 이름
-                  </Label>
-                  <Input
-                    id="series"
-                    name="series"
-                    type="text"
-                    placeholder="예: 은하철도의 작은 정비소"
-                    className="h-10 rounded-xl bg-background/60 px-3.5"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="episode" className="font-semibold">
-                    회차 번호
-                  </Label>
-                  <Input
-                    id="episode"
-                    name="episode"
-                    type="number"
-                    min={1}
-                    placeholder="1"
-                    className="h-10 rounded-xl bg-background/60 px-3.5"
-                  />
-                </div>
-              </div>
-            )}
 
             {category.slug === "review" && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
