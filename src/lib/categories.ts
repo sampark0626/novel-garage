@@ -22,7 +22,7 @@ export interface CategoryInfo {
 export const CATEGORIES: readonly CategoryInfo[] = [
   {
     slug: "novel",
-    label: "연재 소설",
+    label: "소설 집필실",
     emoji: "📖",
     description: "장편 시리즈를 만들고 회차별로 연재해요",
     accentBg: "bg-indigo-50/80",

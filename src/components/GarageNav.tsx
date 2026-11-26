@@ -25,8 +25,8 @@ export function GarageSidebar() {
                 Novel Garage
               </p>
             </div>
-            <p className="text-[11px] font-semibold tracking-wider text-indigo-600 uppercase">
-              Creator Studio
+            <p className="text-[11px] font-semibold tracking-wider text-indigo-600">
+              나의 소설 집필실
             </p>
           </div>
         </Link>
@@ -39,7 +39,7 @@ export function GarageSidebar() {
           )}
         >
           <PenLine className="h-4 w-4" />
-          <span>내 소설 집필하기</span>
+          <span>소설 집필실 들어가기</span>
         </Link>
       </div>
 
@@ -168,7 +168,7 @@ export function GarageMobileHeader() {
               "min-h-8 rounded-full bg-indigo-600 text-white px-3 font-semibold"
             )}
           >
-            ✍️ 내 소설
+            ✍️ 소설 집필실
           </Link>
         </div>
       </div>

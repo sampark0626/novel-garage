@@ -488,6 +488,9 @@ export function NovelWriterWorkspace({
       <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Badge className="bg-slate-900 text-white font-semibold">
+              ✍️ 소설 집필실
+            </Badge>
             <Link
               href={novel ? `/novel/${novel.slug}` : "/novel"}
               className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-indigo-600 transition-colors"
