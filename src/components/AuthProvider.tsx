@@ -9,6 +9,7 @@ import {
   oauthLogin,
   onAuthChange,
   refreshSession,
+  updateUser,
   type User,
 } from "@netlify/identity";
 import {
@@ -24,6 +25,9 @@ export interface AuthUser {
   id: string;
   email: string | null;
   fullName: string | null;
+  realName: string | null;
+  relation: string | null;
+  approvedName: string | null;
   roles: string[];
 }
 
@@ -39,20 +43,32 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   acceptInviteWithPassword: (password: string) => Promise<void>;
+  updateRealNameProfile: (realName: string, relation: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function readStringField(
+  obj: Record<string, unknown> | undefined,
+  key: string
+): string | null {
+  const val = obj?.[key];
+  return typeof val === "string" && val.trim() ? val.trim() : null;
+}
+
 function toAuthUser(user: User | null): AuthUser | null {
   if (!user) return null;
-  const metaName =
-    typeof user.userMetadata?.full_name === "string"
-      ? user.userMetadata.full_name
-      : null;
+  const metaName = readStringField(user.userMetadata, "full_name");
+  const realName = readStringField(user.userMetadata, "real_name");
+  const relation = readStringField(user.userMetadata, "relation");
+  const approvedName = readStringField(user.appMetadata, "approved_name");
   return {
     id: user.id,
     email: user.email ?? null,
     fullName: user.name ?? metaName,
+    realName,
+    relation,
+    approvedName,
     roles: user.roles ?? [],
   };
 }
@@ -183,6 +199,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [inviteToken]
   );
 
+  const updateRealNameProfile = useCallback(
+    async (realName: string, relation: string) => {
+      const trimmedName = realName.trim();
+      const trimmedRelation = relation.trim();
+      const updated = await updateUser({
+        data: {
+          real_name: trimmedName,
+          relation: trimmedRelation,
+          full_name: trimmedName,
+        },
+      });
+      setUser(toAuthUser(updated));
+    },
+    []
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       loading,
@@ -196,6 +228,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       logout,
       refreshUser,
       acceptInviteWithPassword,
+      updateRealNameProfile,
     }),
     [
       loading,
@@ -209,6 +242,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       logout,
       refreshUser,
       acceptInviteWithPassword,
+      updateRealNameProfile,
     ]
   );
 

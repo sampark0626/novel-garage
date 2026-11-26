@@ -3,6 +3,14 @@ import { admin, getUser, verifyRequestOrigin } from "@netlify/identity";
 
 type MemberAction = "approve" | "revoke" | "delete";
 
+function readMetaString(
+  meta: Record<string, unknown> | undefined,
+  key: string
+): string | null {
+  const val = meta?.[key];
+  return typeof val === "string" && val.trim() ? val.trim() : null;
+}
+
 const adminMembersHandler = async (req: Request) => {
   const currentUser = await getUser();
   if (!currentUser) {
@@ -25,11 +33,10 @@ const adminMembersHandler = async (req: Request) => {
       users: users.map((u) => ({
         id: u.id,
         email: u.email ?? null,
-        name:
-          u.name ??
-          (typeof u.userMetadata?.full_name === "string"
-            ? u.userMetadata.full_name
-            : null),
+        name: u.name ?? readMetaString(u.userMetadata, "full_name"),
+        realName: readMetaString(u.userMetadata, "real_name"),
+        relation: readMetaString(u.userMetadata, "relation"),
+        approvedName: readMetaString(u.appMetadata, "approved_name"),
         roles: u.roles ?? [],
         createdAt: u.createdAt ?? null,
         lastSignInAt: u.lastSignInAt ?? null,
@@ -43,6 +50,7 @@ const adminMembersHandler = async (req: Request) => {
     const body = (await req.json()) as {
       userId?: string;
       action?: MemberAction;
+      approvedName?: string;
     };
 
     if (!body.userId || typeof body.userId !== "string") {
@@ -60,9 +68,21 @@ const adminMembersHandler = async (req: Request) => {
     }
 
     if (body.action === "approve") {
-      // Note: Role changes take effect on the user's next login or token refresh, not immediately.
+      const confirmedName =
+        typeof body.approvedName === "string" ? body.approvedName.trim() : "";
+      if (confirmedName.length < 2) {
+        return Response.json(
+          { error: "승인할 친구의 실명(2자 이상)을 확인해 주세요." },
+          { status: 400 }
+        );
+      }
+
+      // Note: Role and approved_name changes take effect on the user's next login or token refresh, not immediately.
       await admin.updateUser(body.userId, {
-        app_metadata: { roles: ["reader"] },
+        app_metadata: {
+          roles: ["reader"],
+          approved_name: confirmedName,
+        },
       });
       return Response.json({ ok: true });
     }
@@ -70,7 +90,9 @@ const adminMembersHandler = async (req: Request) => {
     if (body.action === "revoke") {
       // Note: Role changes take effect on the user's next login or token refresh, not immediately.
       await admin.updateUser(body.userId, {
-        app_metadata: { roles: ["pending"] },
+        app_metadata: {
+          roles: ["pending"],
+        },
       });
       return Response.json({ ok: true });
     }

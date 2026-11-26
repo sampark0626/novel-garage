@@ -19,6 +19,8 @@ export function UserStatusBadge() {
   if (!user) return null;
 
   const isAuthor = user.roles.includes("author");
+  const displayName =
+    user.approvedName ?? user.realName ?? user.fullName ?? user.email;
 
   return (
     <div className="flex items-center gap-1.5">
@@ -32,7 +34,7 @@ export function UserStatusBadge() {
         {isAuthor ? "작가" : "친구"}
       </Badge>
       <span className="max-w-28 truncate text-[11px] font-medium text-slate-600">
-        {user.fullName ?? user.email}
+        {displayName}
       </span>
       <Button
         type="button"

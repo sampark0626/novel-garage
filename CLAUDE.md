@@ -36,13 +36,13 @@
 - **마이그레이션 보호**: `netlify/database/migrations/` 아래에 이미 생성된 SQL 마이그레이션 파일은 수정·삭제·이름 변경하지 마세요. 스키마 변경 시 `npx drizzle-kit generate`로 새 마이그레이션을 추가합니다.
 
 ## 5. 인증 및 권한 분리 (`@netlify/identity`)
-- **웹앱 승인 기반 Google 로그인**: `netlify/functions/identity.mts`가 `AUTHOR_EMAILS`는 `author`, 선택적 `ALLOWED_READER_EMAILS`는 `reader`, 그 외 Google 로그인 사용자는 `pending` 역할로 가입시킵니다.
-- **친구 승인 관리 (`/members`)**: `netlify/functions/admin-members.mts` (`/api/admin/members`)가 `author`에게 대기 중인 친구 목록 조회 및 `reader` 승인(`approve`)·취소(`revoke`)·삭제(`delete`)를 제공합니다 (`verifyRequestOrigin(req)` 필수).
+- **실명 기반 웹앱 승인 로그인**: 친구가 Google 로그인을 하면 `pending` 상태가 되며, 반드시 본인 실명(`user_metadata.real_name`)을 등록해야 작가가 `/members`에서 승인할 수 있습니다.
+- **실명 잠금 (`app_metadata.approved_name`)**: `netlify/functions/admin-members.mts` (`/api/admin/members`)가 `author`의 승인 시 실명을 서버 전용 `app_metadata.approved_name`에 고정합니다. 응원 댓글은 자유 닉네임 입력창을 두지 않고 항상 확정된 실명(`approved_name`)을 사용합니다.
 - **권한 경계**:
   - `src/app/(studio)/layout.tsx`: `AuthGate requireRole="author"` (작가 전용)
-  - `src/app/read/layout.tsx`: `AuthGate requireRole="reader"` (승인된 `reader` + `author`; `pending` 사용자는 승인 대기 화면 표시)
+  - `src/app/read/layout.tsx`: `AuthGate requireRole="reader"` (실명 승인된 `reader` + `author`; `pending` 사용자는 실명 입력/승인 대기 화면 표시)
   - `src/lib/server-auth.ts`: API 라우트(`/api/novels`, `/api/entries`, `/api/images`)의 `GET`은 `reader` 이상, `POST`는 `author` 전용으로 검사합니다.
-- **주의**: Netlify Identity는 로컬(`localhost` / `netlify dev`)에서는 동작하지 않으며, 역할(role) 변경은 다음 로그인 또는 세션 새로고침(`refreshSession()`) 시 반영됩니다.
+- **주의**: Netlify Identity는 로컬(`localhost` / `netlify dev`)에서는 동작하지 않으며, 역할(`roles`) 및 `approved_name` 변경은 다음 로그인 또는 세션 새로고침(`refreshSession()`) 시 반영됩니다.
 
 ## 6. 커밋 전 검증
 작업 완료 후 커밋하기 전에 아래 명령이 모두 통과하는지 확인하세요.

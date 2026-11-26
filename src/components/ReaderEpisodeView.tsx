@@ -1,8 +1,17 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Heart, MessageCircleHeart, Send } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Heart,
+  MessageCircleHeart,
+  Send,
+  ShieldCheck,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { useAuth } from "@/components/AuthProvider";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -65,11 +74,11 @@ export function ReaderEpisodeView({
   episode,
   totalEpisodes,
 }: ReaderEpisodeViewProps) {
+  const { user, isLocalDev } = useAuth();
   const [fontSize, setFontSize] = useState<FontSizeOption>("md");
   const [paperTheme, setPaperTheme] = useState<PaperTheme>("white");
   const [liked, setLiked] = useState(false);
   const [comments, setComments] = useState<DemoComment[]>([...episode.comments]);
-  const [nickname, setNickname] = useState("");
   const [cheerMessage, setCheerMessage] = useState("");
 
   const theme = PAPER_THEME_CLASS[paperTheme];
@@ -77,13 +86,19 @@ export function ReaderEpisodeView({
   const nextEp = episode.episode < totalEpisodes ? episode.episode + 1 : null;
   const heartCount = episode.hearts + (liked ? 1 : 0);
 
+  const verifiedName =
+    user?.approvedName ??
+    user?.realName ??
+    user?.fullName ??
+    (isLocalDev ? "작가 (로컬 미리보기)" : "승인된 독자");
+
   function handleAddComment(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const trimmedMsg = cheerMessage.trim();
     if (!trimmedMsg) return;
     const newComment: DemoComment = {
       id: `local-${Date.now()}`,
-      nickname: nickname.trim() || "익명의 친구",
+      nickname: verifiedName,
       message: trimmedMsg,
       createdAt: "방금",
     };
@@ -256,7 +271,7 @@ export function ReaderEpisodeView({
               <span>친구들의 응원 한마디</span>
             </CardTitle>
             <CardDescription className="text-xs text-slate-500 mt-0.5">
-              미리보기 모드 · 새로고침 시 초기화됩니다 (Phase 3에서 DB 저장 연결)
+              악플 방지를 위해 승인된 실명으로만 작성됩니다 (현재 미리보기 모드)
             </CardDescription>
           </div>
 
@@ -277,22 +292,25 @@ export function ReaderEpisodeView({
         </CardHeader>
 
         <CardContent className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/50 px-3 py-2 text-xs">
+            <ShieldCheck className="h-4 w-4 text-indigo-600 shrink-0" />
+            <span className="text-slate-600">
+              작성자: <strong className="text-slate-900">{verifiedName}</strong>
+            </span>
+            <Badge className="bg-indigo-100 text-indigo-700 text-[10px]">
+              실명 고정
+            </Badge>
+          </div>
+
           <form
             onSubmit={handleAddComment}
             className="flex flex-col sm:flex-row gap-2"
           >
             <Input
               type="text"
-              value={nickname}
-              onChange={(e) => setNickname(e.target.value)}
-              placeholder="친구 닉네임"
-              className="sm:w-36 h-10 rounded-xl bg-slate-50"
-            />
-            <Input
-              type="text"
               value={cheerMessage}
               onChange={(e) => setCheerMessage(e.target.value)}
-              placeholder="재미있게 읽었다면 응원 한마디를 남겨주세요!"
+              placeholder={`${verifiedName} 이름으로 응원 한마디를 남겨주세요!`}
               className="flex-1 h-10 rounded-xl bg-slate-50"
             />
             <Button

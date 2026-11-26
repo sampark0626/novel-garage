@@ -3,11 +3,13 @@
 import {
   AlertCircle,
   BookOpen,
+  CheckCircle2,
   Clock,
   Lock,
   LogOut,
   RefreshCw,
   ShieldCheck,
+  UserCheck,
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -43,6 +45,7 @@ export function AuthGate({ requireRole, children }: AuthGateProps) {
     logout,
     refreshUser,
     acceptInviteWithPassword,
+    updateRealNameProfile,
   } = useAuth();
 
   const [invitePassword, setInvitePassword] = useState("");
@@ -50,11 +53,17 @@ export function AuthGate({ requireRole, children }: AuthGateProps) {
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
+  const [realNameDraft, setRealNameDraft] = useState<string | null>(null);
+  const [relationDraft, setRelationDraft] = useState<string | null>(null);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileSavedMsg, setProfileSavedMsg] = useState<string | null>(null);
+
   if (isLocalDev) {
     return (
       <>
         <div className="border-b border-indigo-100 bg-indigo-50/70 px-4 py-1.5 text-center text-[11px] font-medium text-indigo-800">
-          🔒 로컬 개발 모드 · Netlify 배포 후 Google 로그인 + 웹앱 승인 게이트가
+          🔒 로컬 개발 모드 · Netlify 배포 후 Google 로그인 + 실명 승인 게이트가
           동작합니다
         </div>
         {children}
@@ -170,7 +179,7 @@ export function AuthGate({ requireRole, children }: AuthGateProps) {
             </CardTitle>
             <CardDescription className="text-xs leading-relaxed text-slate-600">
               {isReader
-                ? "Google 계정으로 로그인하면 작가가 승인한 뒤 연재 소설을 바로 읽을 수 있습니다."
+                ? "Google 계정으로 로그인하고 본인 실명을 등록하면 작가가 승인한 뒤 연재 소설을 읽을 수 있습니다."
                 : "작가(또는 보호자)용 Google 계정으로 로그인해 주세요."}
             </CardDescription>
           </CardHeader>
@@ -227,6 +236,34 @@ export function AuthGate({ requireRole, children }: AuthGateProps) {
   }
 
   if (!hasReaderRole) {
+    const realNameValue = realNameDraft ?? user.realName ?? "";
+    const relationValue = relationDraft ?? user.relation ?? "";
+    const hasSubmittedRealName = Boolean(user.realName);
+
+    async function handleRealNameSubmit(e: React.FormEvent<HTMLFormElement>) {
+      e.preventDefault();
+      const trimmed = realNameValue.trim();
+      if (trimmed.length < 2 || trimmed.length > 20) {
+        setProfileError("본인 성명(실명)을 2~20자로 정확히 입력해 주세요.");
+        return;
+      }
+      setProfileSaving(true);
+      setProfileError(null);
+      setProfileSavedMsg(null);
+      try {
+        await updateRealNameProfile(trimmed, relationValue);
+        setProfileSavedMsg(
+          `성명(${trimmed})이 등록되었습니다. 작가의 승인을 기다려 주세요!`
+        );
+      } catch (err) {
+        setProfileError(
+          err instanceof Error ? err.message : "성명 등록에 실패했습니다."
+        );
+      } finally {
+        setProfileSaving(false);
+      }
+    }
+
     return (
       <div className="min-h-[70vh] flex items-center justify-center p-6">
         <Card className="w-full max-w-md rounded-3xl border border-amber-200/80 bg-white ring-0 shadow-md">
@@ -235,43 +272,116 @@ export function AuthGate({ requireRole, children }: AuthGateProps) {
               <Clock className="h-6 w-6" />
             </span>
             <Badge className="mx-auto bg-amber-100 text-amber-800 rounded-full px-3 py-0.5 text-[11px]">
-              승인 대기 중
+              {hasSubmittedRealName ? "승인 대기 중" : "1단계 · 본인 실명 입력"}
             </Badge>
             <CardTitle className="text-xl font-bold text-slate-900">
-              작가의 승인을 기다리고 있어요
+              {hasSubmittedRealName
+                ? "작가의 승인을 기다리고 있어요"
+                : "입장 승인을 위해 실명을 입력해 주세요"}
             </CardTitle>
             <CardDescription className="text-xs leading-relaxed text-slate-600">
               <strong className="text-slate-900">{user.email ?? user.id}</strong>{" "}
-              계정으로 정상 로그인되었습니다. 작가가 웹앱의 친구 승인 메뉴에서
-              확인 후 승인해 주면 바로 소설을 읽을 수 있습니다.
+              계정으로 로그인되었습니다. 악플 방지와 안전한 소설 공유를 위해
+              본인 실명을 등록해야 작가가 승인할 수 있으며, 승인 후에는 등록된
+              실명으로만 응원 댓글을 남길 수 있습니다.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <Button
-              type="button"
-              size="lg"
-              disabled={refreshing}
-              onClick={() => void handleRefresh()}
-              className="w-full h-11 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700"
+
+          <CardContent className="space-y-4">
+            <form
+              onSubmit={handleRealNameSubmit}
+              className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4"
             >
-              <RefreshCw
-                className={cn("h-4 w-4", refreshing && "animate-spin")}
-              />
-              <span>{refreshing ? "확인 중..." : "승인 확인하기"}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void logout()}
-              className="w-full h-10 rounded-xl text-xs font-semibold text-slate-600"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span>다른 계정으로 로그인 (로그아웃)</span>
-            </Button>
-            <p className="text-[11px] text-center text-slate-400">
-              역할(승인) 변경은 다음 로그인 또는 승인 확인하기(세션 새로고침) 후
-              반영됩니다.
-            </p>
+              <div className="space-y-1.5">
+                <Label htmlFor="real-name" className="text-xs font-semibold">
+                  본인 성명 (실명) *
+                </Label>
+                <Input
+                  id="real-name"
+                  type="text"
+                  required
+                  maxLength={20}
+                  value={realNameValue}
+                  onChange={(e) => setRealNameDraft(e.target.value)}
+                  placeholder="예: 홍길동"
+                  className="h-10 rounded-xl bg-white"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="relation" className="text-xs font-semibold">
+                  소속 / 관계 (선택)
+                </Label>
+                <Input
+                  id="relation"
+                  type="text"
+                  maxLength={30}
+                  value={relationValue}
+                  onChange={(e) => setRelationDraft(e.target.value)}
+                  placeholder="예: 5학년 2반 친구, 사촌"
+                  className="h-10 rounded-xl bg-white"
+                />
+              </div>
+
+              {profileError && (
+                <p className="text-xs font-medium text-rose-600">
+                  {profileError}
+                </p>
+              )}
+
+              {(profileSavedMsg || hasSubmittedRealName) && (
+                <div className="flex items-start gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>
+                    {profileSavedMsg ??
+                      `등록된 실명: ${user.realName}${user.relation ? ` (${user.relation})` : ""}`}
+                  </span>
+                </div>
+              )}
+
+              <Button
+                type="submit"
+                variant={hasSubmittedRealName ? "outline" : "default"}
+                disabled={profileSaving}
+                className="w-full h-10 rounded-xl font-semibold"
+              >
+                <UserCheck className="h-4 w-4" />
+                <span>
+                  {profileSaving
+                    ? "저장 중..."
+                    : hasSubmittedRealName
+                      ? "실명 정보 수정하기"
+                      : "실명 등록하고 승인 요청하기"}
+                </span>
+              </Button>
+            </form>
+
+            <div className="space-y-2 pt-1">
+              <Button
+                type="button"
+                size="lg"
+                disabled={refreshing || !hasSubmittedRealName}
+                onClick={() => void handleRefresh()}
+                className="w-full h-11 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700"
+              >
+                <RefreshCw
+                  className={cn("h-4 w-4", refreshing && "animate-spin")}
+                />
+                <span>{refreshing ? "확인 중..." : "승인 확인하기"}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void logout()}
+                className="w-full h-10 rounded-xl text-xs font-semibold text-slate-600"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>다른 계정으로 로그인 (로그아웃)</span>
+              </Button>
+              <p className="text-[11px] text-center text-slate-400">
+                역할(승인) 변경은 다음 로그인 또는 승인 확인하기(세션
+                새로고침) 후 반영됩니다.
+              </p>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -291,7 +401,9 @@ export function AuthGate({ requireRole, children }: AuthGateProps) {
             </CardTitle>
             <CardDescription className="text-xs leading-relaxed text-slate-600">
               현재 로그인한 계정(
-              <strong className="text-slate-900">{user.email ?? user.id}</strong>
+              <strong className="text-slate-900">
+                {user.approvedName ?? user.email ?? user.id}
+              </strong>
               )은 친구(독자) 권한으로 등록되어 있어 작업실에는 들어갈 수
               없습니다.
             </CardDescription>
