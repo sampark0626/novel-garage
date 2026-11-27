@@ -26,6 +26,7 @@ export async function PATCH(
   try {
     const body = (await request.json()) as {
       title?: string;
+      authorName?: string | null;
       synopsis?: string;
       genre?: string | null;
       status?: string;
@@ -35,6 +36,7 @@ export async function PATCH(
 
     const updates: {
       title?: string;
+      authorName?: string | null;
       synopsis?: string;
       genre?: string | null;
       status?: string;
@@ -53,6 +55,11 @@ export async function PATCH(
         );
       }
       updates.title = body.title.trim();
+    }
+    if (body.authorName !== undefined) {
+      updates.authorName = body.authorName?.trim()
+        ? body.authorName.trim()
+        : null;
     }
     if (typeof body.synopsis === "string") {
       updates.synopsis = body.synopsis.trim();

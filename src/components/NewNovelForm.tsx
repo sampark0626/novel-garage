@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 export function NewNovelForm() {
   const router = useRouter();
   const [title, setTitle] = useState("");
+  const [authorName, setAuthorName] = useState("");
   const [slug, setSlug] = useState("");
   const [genre, setGenre] = useState("");
   const [synopsis, setSynopsis] = useState("");
@@ -69,6 +70,7 @@ export function NewNovelForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: title.trim(),
+          authorName: authorName.trim() || null,
           slug: slug.trim() || undefined,
           genre: genre.trim() || null,
           synopsis: synopsis.trim(),
@@ -115,6 +117,24 @@ export function NewNovelForm() {
               placeholder="예: 은하철도의 작은 정비소"
               className="h-11 rounded-xl bg-slate-50/70 px-3.5 text-base sm:text-sm"
             />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="authorName" className="font-semibold">
+              작가명 (예명 · 선택)
+            </Label>
+            <Input
+              id="authorName"
+              name="authorName"
+              type="text"
+              value={authorName}
+              onChange={(e) => setAuthorName(e.target.value)}
+              placeholder="예: 별빛기차, 푸른잉크 (비워 두면 예명 없이 표시 · 언제든 수정 가능)"
+              className="h-11 rounded-xl bg-slate-50/70 px-3.5 text-base sm:text-sm"
+            />
+            <p className="text-[11px] text-slate-500">
+              친구들에게 공개되는 작품 표지와 회차 화면에 지은이로 표시됩니다.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

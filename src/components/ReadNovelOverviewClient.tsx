@@ -245,6 +245,11 @@ export function ReadNovelOverviewClient({ slug }: { slug: string }) {
                   <p className="text-base font-bold leading-snug line-clamp-3">
                     {realNovel.title}
                   </p>
+                  {realNovel.authorName && (
+                    <p className="text-[11px] font-medium text-indigo-100 truncate">
+                      ✍️ {realNovel.authorName}
+                    </p>
+                  )}
                 </div>
               </div>
             )}
@@ -263,6 +268,12 @@ export function ReadNovelOverviewClient({ slug }: { slug: string }) {
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
                 {realNovel.title}
               </h1>
+
+              {realNovel.authorName && (
+                <p className="text-sm font-semibold text-indigo-700">
+                  ✍️ 지은이 · {realNovel.authorName}
+                </p>
+              )}
 
               <p className="text-sm leading-relaxed text-slate-600">
                 {realNovel.synopsis || "작품 소개글이 곧 추가됩니다."}

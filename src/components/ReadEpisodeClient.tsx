@@ -17,6 +17,7 @@ export function ReadEpisodeClient({
   episodeNumber: number;
 }) {
   const [novelTitle, setNovelTitle] = useState<string>("");
+  const [novelAuthorName, setNovelAuthorName] = useState<string | null>(null);
   const [episodeView, setEpisodeView] = useState<DemoEpisode | null>(null);
   const [totalEpisodes, setTotalEpisodes] = useState<number>(1);
   const [loading, setLoading] = useState(true);
@@ -40,6 +41,7 @@ export function ReadEpisodeClient({
           if (published.length === 0) {
             setEmptyErr("아직 공개된 회차가 없습니다.");
             setNovelTitle(data.novel.title);
+            setNovelAuthorName(data.novel.authorName ?? null);
           } else {
             const matched =
               published.find((ep) => ep.episode === episodeNumber) ??
@@ -49,6 +51,7 @@ export function ReadEpisodeClient({
               .map((p) => p.trim())
               .filter(Boolean);
             setNovelTitle(data.novel.title);
+            setNovelAuthorName(data.novel.authorName ?? null);
             setTotalEpisodes(published.length);
             setEpisodeView({
               episode: matched.episode ?? 1,
@@ -134,6 +137,7 @@ export function ReadEpisodeClient({
     <ReaderEpisodeView
       slug={slug}
       novelTitle={novelTitle}
+      authorName={novelAuthorName}
       episode={episodeView}
       totalEpisodes={totalEpisodes}
     />

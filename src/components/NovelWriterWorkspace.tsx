@@ -107,6 +107,10 @@ export function NovelWriterWorkspace({
   const [content, setContent] = useState("");
   const [authorNote, setAuthorNote] = useState("");
 
+  const [editingPenName, setEditingPenName] = useState(false);
+  const [penNameInput, setPenNameInput] = useState("");
+  const [savingPenName, setSavingPenName] = useState(false);
+
   const [mode, setMode] = useState<"write" | "preview">("write");
   const [focusMode, setFocusMode] = useState(false);
   const [activeTab, setActiveTab] = useState<DrawerTab>("all");
@@ -458,6 +462,38 @@ export function NovelWriterWorkspace({
     }
   }
 
+  function openPenNameEditor() {
+    setPenNameInput(novel?.authorName ?? "");
+    setSaveError(null);
+    setEditingPenName(true);
+  }
+
+  async function handleSavePenName(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!novel) return;
+    setSavingPenName(true);
+    setSaveError(null);
+    try {
+      const res = await fetch(`/api/novels/${novel.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ authorName: penNameInput.trim() || null }),
+      });
+      const data = (await res.json()) as { novel?: NovelDTO; error?: string };
+      if (!res.ok || !data.novel) {
+        setSaveError(data.error ?? "작가명(예명) 저장에 실패했습니다.");
+        return;
+      }
+      setNovel(data.novel);
+      setEditingPenName(false);
+      setSavedMessage("작가명(예명)이 저장되었습니다!");
+    } catch {
+      setSaveError("작가명 저장 중 네트워크 오류가 발생했습니다.");
+    } finally {
+      setSavingPenName(false);
+    }
+  }
+
   function insertSnippet(snippet: string) {
     const el = textareaRef.current;
     if (!el) {
@@ -519,6 +555,58 @@ export function NovelWriterWorkspace({
               </strong>{" "}
               (공백 제외 {charCountNoSpaces.toLocaleString()}자)
             </span>
+            <span className="text-slate-300">|</span>
+            {editingPenName ? (
+              <form
+                onSubmit={handleSavePenName}
+                className="inline-flex flex-wrap items-center gap-1.5"
+              >
+                <span className="font-semibold text-indigo-700">
+                  ✍️ 예명:
+                </span>
+                <Input
+                  type="text"
+                  value={penNameInput}
+                  onChange={(e) => setPenNameInput(e.target.value)}
+                  placeholder="작가명 입력"
+                  className="h-7 w-36 rounded-lg bg-slate-50 px-2 text-xs"
+                />
+                <Button
+                  type="submit"
+                  size="xs"
+                  disabled={savingPenName}
+                  className="h-7 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
+                >
+                  {savingPenName ? "저장..." : "저장"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => setEditingPenName(false)}
+                  className="h-7 rounded-lg"
+                >
+                  취소
+                </Button>
+              </form>
+            ) : (
+              <span className="inline-flex items-center gap-1.5">
+                <span>
+                  ✍️ 작가명(예명):{" "}
+                  <strong className="text-slate-900">
+                    {novel?.authorName || "미설정"}
+                  </strong>
+                </span>
+                <button
+                  type="button"
+                  disabled={!novel}
+                  onClick={openPenNameEditor}
+                  className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+                >
+                  {novel?.authorName ? "예명 수정" : "예명 설정"}
+                </button>
+              </span>
+            )}
             {publishedLink && (
               <Link
                 href={publishedLink}
@@ -748,8 +836,9 @@ export function NovelWriterWorkspace({
                 <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                   <div>
                     <p className="text-xs font-semibold text-indigo-600">
-                      {displayNovelTitle} · 제 {displayEpisodeNumber}화
-                      (미리보기)
+                      {displayNovelTitle}
+                      {novel?.authorName ? ` · 지은이 ${novel.authorName}` : ""} ·
+                      제 {displayEpisodeNumber}화 (미리보기)
                     </p>
                     <h2 className="mt-1 text-2xl font-bold text-slate-900">
                       {title.trim() ||
@@ -786,7 +875,10 @@ export function NovelWriterWorkspace({
                 {authorNote.trim() && (
                   <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 space-y-1">
                     <p className="text-xs font-bold text-indigo-900">
-                      ✍️ 작가의 말
+                      ✍️{" "}
+                      {novel?.authorName
+                        ? `${novel.authorName} 작가의 말`
+                        : "작가의 말"}
                     </p>
                     <p className="text-sm leading-relaxed text-slate-700">
                       {authorNote}

@@ -5,6 +5,7 @@ export const novels = pgTable("novels", {
   id: serial("id").primaryKey(),
   slug: text("slug").notNull().unique(),
   title: text("title").notNull(),
+  authorName: text("author_name"),
   synopsis: text("synopsis").notNull().default(""),
   genre: text("genre"),
   coverBlobKey: text("cover_blob_key"),

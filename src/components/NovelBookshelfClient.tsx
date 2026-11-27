@@ -109,7 +109,8 @@ export function NovelBookshelfClient() {
                       <p className="text-xs font-bold leading-snug line-clamp-3">
                         {novel.title}
                       </p>
-                      <p className="mt-1 text-[10px] text-indigo-100">
+                      <p className="mt-1 text-[10px] text-indigo-100 truncate">
+                        {novel.authorName ? `${novel.authorName} · ` : ""}
                         {totalEps}화
                       </p>
                     </div>
@@ -131,6 +132,11 @@ export function NovelBookshelfClient() {
                   <CardTitle className="text-lg font-bold text-slate-900">
                     {novel.title}
                   </CardTitle>
+                  {novel.authorName && (
+                    <p className="text-xs font-semibold text-indigo-700">
+                      ✍️ 지은이 · {novel.authorName}
+                    </p>
+                  )}
                   <CardDescription className="line-clamp-3 text-xs leading-relaxed text-slate-600">
                     {novel.synopsis || "작품 소개글이 아직 없습니다."}
                   </CardDescription>

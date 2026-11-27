@@ -4,6 +4,7 @@ export interface NovelDTO {
   id: number;
   slug: string;
   title: string;
+  authorName: string | null;
   synopsis: string;
   genre: string | null;
   coverBlobKey: string | null;

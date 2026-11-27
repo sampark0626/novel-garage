@@ -118,6 +118,7 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
       title?: string;
+      authorName?: string | null;
       slug?: string;
       synopsis?: string;
       genre?: string | null;
@@ -151,6 +152,7 @@ export async function POST(request: Request) {
       .values({
         slug,
         title: body.title.trim(),
+        authorName: body.authorName?.trim() ? body.authorName.trim() : null,
         synopsis: body.synopsis?.trim() ?? "",
         genre: body.genre?.trim() ? body.genre.trim() : null,
         coverBlobKey: body.coverBlobKey ?? null,

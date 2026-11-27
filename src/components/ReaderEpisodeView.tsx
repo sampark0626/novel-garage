@@ -51,6 +51,7 @@ const DEFAULT_PREFS: ReaderPrefs = {
 interface ReaderEpisodeViewProps {
   slug: string;
   novelTitle: string;
+  authorName?: string | null;
   episode: DemoEpisode;
   totalEpisodes: number;
 }
@@ -96,6 +97,7 @@ const PAPER_THEME_CLASS: Record<
 export function ReaderEpisodeView({
   slug,
   novelTitle,
+  authorName,
   episode,
   totalEpisodes,
 }: ReaderEpisodeViewProps) {
@@ -346,6 +348,7 @@ export function ReaderEpisodeView({
           <div className="flex flex-wrap items-center justify-between gap-2 font-sans">
             <span className="font-mono text-xs font-bold text-indigo-500">
               제 {episode.episode}화
+              {authorName ? ` · 지은이 ${authorName}` : ""}
             </span>
             <span className="text-xs">
               {episode.publishedAt} · {episode.wordCount.toLocaleString()}자
@@ -390,7 +393,7 @@ export function ReaderEpisodeView({
       <Card className="rounded-3xl border border-indigo-100 bg-gradient-to-br from-indigo-50/80 to-sky-50/70 ring-0">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-bold text-indigo-950">
-            ✍️ 작가의 말
+            ✍️ {authorName ? `${authorName} 작가의 말` : "작가의 말"}
           </CardTitle>
         </CardHeader>
         <CardContent className="text-sm leading-relaxed text-slate-700">

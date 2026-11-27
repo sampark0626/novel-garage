@@ -2,6 +2,7 @@
 
 import {
   ArrowLeft,
+  CheckCircle2,
   Eye,
   EyeOff,
   PenLine,
@@ -22,7 +23,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 import { getImageUrl, type EntryDTO, type NovelDTO } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +42,15 @@ export function NovelManageClient({ slug }: { slug: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+
+  const [editingMeta, setEditingMeta] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editAuthorName, setEditAuthorName] = useState("");
+  const [editGenre, setEditGenre] = useState("");
+  const [editSynopsis, setEditSynopsis] = useState("");
+  const [savingMeta, setSavingMeta] = useState(false);
+  const [metaMessage, setMetaMessage] = useState<string | null>(null);
+  const [metaError, setMetaError] = useState<string | null>(null);
 
   const loadNovel = useCallback(async () => {
     setLoading(true);
@@ -95,6 +107,54 @@ export function NovelManageClient({ slug }: { slug: string }) {
       active = false;
     };
   }, [slug]);
+
+  function openMetaEditor() {
+    if (!novel) return;
+    setEditTitle(novel.title);
+    setEditAuthorName(novel.authorName ?? "");
+    setEditGenre(novel.genre ?? "");
+    setEditSynopsis(novel.synopsis ?? "");
+    setMetaError(null);
+    setMetaMessage(null);
+    setEditingMeta(true);
+  }
+
+  async function handleSaveMeta(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!novel) return;
+    if (!editTitle.trim()) {
+      setMetaError("작품 제목은 비워 둘 수 없습니다.");
+      return;
+    }
+
+    setSavingMeta(true);
+    setMetaError(null);
+    setMetaMessage(null);
+    try {
+      const res = await fetch(`/api/novels/${novel.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: editTitle.trim(),
+          authorName: editAuthorName.trim() || null,
+          genre: editGenre.trim() || null,
+          synopsis: editSynopsis.trim(),
+        }),
+      });
+      const data = (await res.json()) as { novel?: NovelDTO; error?: string };
+      if (!res.ok || !data.novel) {
+        setMetaError(data.error ?? "작품 정보 저장에 실패했습니다.");
+        return;
+      }
+      setNovel(data.novel);
+      setEditingMeta(false);
+      setMetaMessage("작품 정보와 작가명(예명)이 저장되었습니다.");
+    } catch {
+      setMetaError("저장 중 네트워크 오류가 발생했습니다.");
+    } finally {
+      setSavingMeta(false);
+    }
+  }
 
   async function handleStatusChange(nextStatus: string) {
     if (!novel) return;
@@ -231,6 +291,24 @@ export function NovelManageClient({ slug }: { slug: string }) {
               </h1>
               {novel.genre && <Badge variant="outline">{novel.genre}</Badge>}
             </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-semibold text-indigo-700">
+                ✍️ 작가명(예명): {novel.authorName || "미설정"}
+              </span>
+              <button
+                type="button"
+                onClick={openMetaEditor}
+                className="rounded-lg border border-indigo-200 bg-indigo-50/70 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors"
+              >
+                예명·정보 수정
+              </button>
+              {metaMessage && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                  <CheckCircle2 className="h-3 w-3" />
+                  <span>{metaMessage}</span>
+                </span>
+              )}
+            </div>
             <p className="text-xs text-slate-600 max-w-xl">
               {novel.synopsis || "소개글이 없습니다."}
             </p>
@@ -262,6 +340,98 @@ export function NovelManageClient({ slug }: { slug: string }) {
       </div>
 
       <Separator />
+
+      {editingMeta && (
+        <Card className="rounded-3xl border border-indigo-200 bg-indigo-50/30 ring-0 shadow-sm">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base font-bold text-slate-900">
+              ✍️ 작품 정보 · 작가명(예명) 수정
+            </CardTitle>
+            <CardDescription className="text-xs">
+              작가명(예명)이나 작품 제목·장르·소개를 언제든 고칠 수 있습니다.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSaveMeta} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-title" className="text-xs font-semibold">
+                    작품 제목 *
+                  </Label>
+                  <Input
+                    id="edit-title"
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    required
+                    className="h-10 rounded-xl bg-white text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="edit-author-name"
+                    className="text-xs font-semibold"
+                  >
+                    작가명 (예명)
+                  </Label>
+                  <Input
+                    id="edit-author-name"
+                    value={editAuthorName}
+                    onChange={(e) => setEditAuthorName(e.target.value)}
+                    placeholder="예: 별빛기차 (비우면 삭제)"
+                    className="h-10 rounded-xl bg-white text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-genre" className="text-xs font-semibold">
+                    장르
+                  </Label>
+                  <Input
+                    id="edit-genre"
+                    value={editGenre}
+                    onChange={(e) => setEditGenre(e.target.value)}
+                    placeholder="예: 판타지, SF"
+                    className="h-10 rounded-xl bg-white text-sm"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-synopsis" className="text-xs font-semibold">
+                  작품 소개 (줄거리)
+                </Label>
+                <Textarea
+                  id="edit-synopsis"
+                  value={editSynopsis}
+                  onChange={(e) => setEditSynopsis(e.target.value)}
+                  rows={3}
+                  className="rounded-xl bg-white text-sm"
+                />
+              </div>
+              {metaError && (
+                <p className="text-xs font-medium text-rose-600">{metaError}</p>
+              )}
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditingMeta(false)}
+                  className="rounded-xl bg-white"
+                >
+                  취소
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={savingMeta}
+                  className="rounded-xl bg-indigo-600 text-white hover:bg-indigo-700"
+                >
+                  {savingMeta ? "저장 중..." : "저장하기"}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-5">
         <Card className="rounded-3xl border border-slate-200 bg-white ring-0 shadow-sm">
