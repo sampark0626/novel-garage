@@ -154,11 +154,16 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   } catch (error) {
-    const message =
+    const rawMessage =
       error instanceof Error
         ? error.message
         : "AI 표지 생성 중 오류가 발생했습니다.";
+    const friendlyMessage =
+      rawMessage.includes("input_tokens_exceeded") ||
+      rawMessage.includes("Request size exceeds")
+        ? "요청 크기가 현재 AI 게이트웨이 요금제 한도를 초과했습니다. 본문이나 참고 이미지를 줄여 다시 시도해 주세요."
+        : rawMessage;
     console.error("POST /api/covers/generate failed:", error);
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: friendlyMessage }, { status: 500 });
   }
 }
