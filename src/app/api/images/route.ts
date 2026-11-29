@@ -39,7 +39,9 @@ export async function GET(request: Request) {
     return new Response(entry.data as ReadableStream, {
       headers: {
         "Content-Type": contentType,
-        "Cache-Control": "public, max-age=31536000, immutable",
+        "Cache-Control": "private, max-age=31536000, immutable",
+        "Netlify-CDN-Cache-Control": "no-store",
+        "Netlify-Vary": "query=key",
       },
     });
   } catch (error) {

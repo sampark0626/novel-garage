@@ -613,7 +613,7 @@ export function NovelManageClient({ slug }: { slug: string }) {
       </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-5">
-        <Card className="rounded-3xl border border-slate-200 bg-white ring-0 shadow-sm">
+        <Card className="min-w-0 rounded-2xl border border-stone-200 bg-white ring-0">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-bold">
               🔗 친구 공유 링크
@@ -623,11 +623,11 @@ export function NovelManageClient({ slug }: { slug: string }) {
               있습니다.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col sm:flex-row gap-2">
+          <CardContent className="flex flex-wrap sm:flex-nowrap items-center gap-2">
             <Input
               readOnly
               value={`/read/${novel.slug}`}
-              className="h-10 rounded-xl bg-slate-50 font-mono text-sm"
+              className="h-10 min-w-0 flex-1 rounded-xl bg-stone-50 text-sm"
             />
             <CopyShareLinkButton
               path={`/read/${novel.slug}`}
@@ -708,20 +708,20 @@ export function NovelManageClient({ slug }: { slug: string }) {
               return (
                 <div
                   key={ep.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-stone-50/60 px-4 py-3.5"
+                  className="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-stone-50/60 p-4"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-start gap-3.5 min-w-0">
                     {epCoverUrl && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={epCoverUrl}
                         alt={`${epNum}화 표지`}
-                        className="w-24 aspect-video shrink-0 rounded-lg object-cover border border-stone-200"
+                        className="w-28 aspect-video shrink-0 rounded-lg object-cover border border-stone-200"
                       />
                     )}
-                    <div className="min-w-0 space-y-1">
+                    <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-lg bg-[#ebf0f5] px-2 py-0.5 text-[13px] font-bold text-[#1e3a5f] tabular-nums">
+                        <span className="rounded-lg bg-[#ebf0f5] px-2 py-0.5 text-[13px] font-bold text-[#1e3a5f] tabular-nums shrink-0">
                           {epNum}화
                         </span>
                         <Badge
@@ -733,7 +733,7 @@ export function NovelManageClient({ slug }: { slug: string }) {
                         >
                           {isPublished ? "친구 공개" : "임시저장"}
                         </Badge>
-                        <span className="text-sm font-bold text-stone-900 truncate">
+                        <span className="text-sm font-bold text-stone-900 break-words">
                           {ep.title}
                         </span>
                       </div>
@@ -744,7 +744,7 @@ export function NovelManageClient({ slug }: { slug: string }) {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-stone-200/70">
                     <Button
                       type="button"
                       variant="outline"

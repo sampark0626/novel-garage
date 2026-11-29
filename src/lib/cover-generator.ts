@@ -27,27 +27,14 @@ async function compressReferenceImage(
   buffer: Buffer
 ): Promise<{ data: string; mimeType: string } | null> {
   try {
-    const { default: sharp } = await import("sharp");
-    let compressed = await sharp(buffer)
-      .resize({
-        width: 288,
-        height: 384,
-        fit: "inside",
-        withoutEnlargement: true,
-      })
-      .jpeg({ quality: 65, mozjpeg: true })
-      .toBuffer();
+    const { Jimp } = await import("jimp");
+    const img = await Jimp.fromBuffer(buffer);
+    img.scaleToFit({ w: 288, h: 384 });
+    let compressed = await img.getBuffer("image/jpeg", { quality: 65 });
 
     if (compressed.length > 40_000) {
-      compressed = await sharp(buffer)
-        .resize({
-          width: 224,
-          height: 300,
-          fit: "inside",
-          withoutEnlargement: true,
-        })
-        .jpeg({ quality: 52, mozjpeg: true })
-        .toBuffer();
+      img.scaleToFit({ w: 224, h: 300 });
+      compressed = await img.getBuffer("image/jpeg", { quality: 52 });
     }
 
     if (compressed.length <= MAX_REF_IMAGE_BYTES) {
@@ -58,7 +45,7 @@ async function compressReferenceImage(
     }
     return null;
   } catch (err) {
-    console.warn("Reference image compression via sharp failed:", err);
+    console.warn("Reference image compression via jimp failed:", err);
     if (buffer.length <= MAX_REF_IMAGE_BYTES) {
       return {
         mimeType: "image/png",
