@@ -8,6 +8,7 @@ export interface NovelDTO {
   synopsis: string;
   genre: string | null;
   coverBlobKey: string | null;
+  coverStylePrompt?: string | null;
   visibility: string;
   status: string;
   createdAt: string;
@@ -37,6 +38,7 @@ export interface EntryDTO {
   wordCount: number;
   bookTitle: string | null;
   bookAuthor: string | null;
+  coverBlobKey?: string | null;
   tags: string[];
   status: "draft" | "published";
   createdAt: string;

@@ -101,6 +101,12 @@ export function NovelWriterWorkspace({
   const [loadingNovel, setLoadingNovel] = useState(true);
   const [novelLoadError, setNovelLoadError] = useState<string | null>(null);
 
+  const [episodeCoverBlobKey, setEpisodeCoverBlobKey] = useState<string | null>(
+    null
+  );
+  const [generatingEpCover, setGeneratingEpCover] = useState(false);
+  const [epCoverMessage, setEpCoverMessage] = useState<string | null>(null);
+
   const [savedEntryId, setSavedEntryId] = useState<number | null>(null);
   const [episodeNumber, setEpisodeNumber] = useState<number | null>(null);
   const [title, setTitle] = useState("");
@@ -184,6 +190,7 @@ export function NovelWriterWorkspace({
             setTitle(epData.entry.title);
             setContent(epData.entry.content);
             setAuthorNote(epData.entry.authorNote ?? "");
+            setEpisodeCoverBlobKey(epData.entry.coverBlobKey ?? null);
             return;
           }
         } catch {
@@ -345,6 +352,7 @@ export function NovelWriterWorkspace({
             title: title.trim(),
             content,
             authorNote: authorNote.trim() || null,
+            coverBlobKey: episodeCoverBlobKey,
             status: targetStatus,
           }
         : {
@@ -354,6 +362,7 @@ export function NovelWriterWorkspace({
             content,
             series: novel.title,
             authorNote: authorNote.trim() || null,
+            coverBlobKey: episodeCoverBlobKey,
             status: targetStatus,
           };
 
@@ -491,6 +500,55 @@ export function NovelWriterWorkspace({
       setSaveError("작가명 저장 중 네트워크 오류가 발생했습니다.");
     } finally {
       setSavingPenName(false);
+    }
+  }
+
+  async function handleGenerateEpisodeCover() {
+    if (!novel) {
+      setSaveError("먼저 작품을 생성한 뒤 회차 표지를 만들어 주세요.");
+      return;
+    }
+    if (!title.trim() && !content.trim()) {
+      setSaveError("회차 소제목이나 본문 내용을 조금 먼저 적어 주세요.");
+      return;
+    }
+
+    setGeneratingEpCover(true);
+    setSaveError(null);
+    setEpCoverMessage(null);
+    try {
+      const res = await fetch("/api/covers/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "episode",
+          novelId: novel.id,
+          entryId: savedEntryId ?? undefined,
+          episodeNumber: displayEpisodeNumber,
+          episodeTitle: title.trim(),
+          episodeContent: content,
+          authorNote: authorNote.trim() || null,
+        }),
+      });
+      const data = (await res.json()) as {
+        blobKey?: string;
+        usedNovelCoverReference?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.blobKey) {
+        setSaveError(data.error ?? "회차 표지 자동 생성에 실패했습니다.");
+        return;
+      }
+      setEpisodeCoverBlobKey(data.blobKey);
+      setEpCoverMessage(
+        data.usedNovelCoverReference
+          ? "전체 표지 화풍에 맞춰 회차 표지를 생성했습니다!"
+          : "회차 표지를 생성했습니다!"
+      );
+    } catch {
+      setSaveError("회차 표지 생성 중 네트워크 오류가 발생했습니다.");
+    } finally {
+      setGeneratingEpCover(false);
     }
   }
 
@@ -763,6 +821,78 @@ export function NovelWriterWorkspace({
                   />
                 </div>
 
+                <div className="rounded-2xl border border-stone-200 bg-stone-50/60 p-4 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="space-y-0.5">
+                      <p className="text-[13px] font-bold text-stone-900">
+                        제 {displayEpisodeNumber}화 표지 일러스트
+                      </p>
+                      <p className="text-[12px] text-stone-600">
+                        {novel?.coverBlobKey
+                          ? "전체 표지의 화풍과 분위기를 유지한 채 이번 화 내용에 맞춰 자동 생성합니다."
+                          : "소제목과 본문 장면을 바탕으로 회차 표지를 그립니다. 작품 관리에서 전체 표지를 먼저 만들면 시리즈 통일감이 높아집니다."}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {episodeCoverBlobKey && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={generatingEpCover}
+                          onClick={() => {
+                            setEpisodeCoverBlobKey(null);
+                            setEpCoverMessage(null);
+                          }}
+                          className="rounded-xl text-xs text-stone-500 hover:text-rose-600"
+                        >
+                          표지 제거
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={generatingEpCover || loadingNovel || !novel}
+                        onClick={() => void handleGenerateEpisodeCover()}
+                        className="rounded-xl bg-[#1e3a5f] text-white text-xs font-semibold hover:bg-[#162c49]"
+                      >
+                        {generatingEpCover ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <span>표지 그리는 중...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="h-3.5 w-3.5" />
+                            <span>
+                              {episodeCoverBlobKey
+                                ? "회차 표지 다시 생성"
+                                : "본문으로 회차 표지 생성"}
+                            </span>
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {epCoverMessage && (
+                    <p className="text-[12px] font-semibold text-emerald-700">
+                      {epCoverMessage}
+                    </p>
+                  )}
+
+                  {episodeCoverBlobKey && (
+                    <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={getImageUrl(episodeCoverBlobKey) ?? ""}
+                        alt={`제 ${displayEpisodeNumber}화 표지`}
+                        className="w-full max-h-64 aspect-video object-cover"
+                      />
+                    </div>
+                  )}
+                </div>
+
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 py-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[11px] font-semibold text-slate-500 mr-1">
@@ -847,6 +977,17 @@ export function NovelWriterWorkspace({
                   </div>
                   <Badge variant="secondary">독자 뷰 시뮬레이션</Badge>
                 </div>
+
+                {episodeCoverBlobKey && (
+                  <figure>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={getImageUrl(episodeCoverBlobKey) ?? ""}
+                      alt={`제 ${displayEpisodeNumber}화 표지`}
+                      className="w-full aspect-video rounded-xl object-cover border border-stone-200"
+                    />
+                  </figure>
+                )}
 
                 <div className="prose-novel font-serif space-y-5 min-h-[340px] text-[17px] leading-8 text-stone-800">
                   {previewParagraphs.length === 0 ? (

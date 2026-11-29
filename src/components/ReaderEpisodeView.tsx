@@ -44,6 +44,7 @@ interface ReaderEpisodeViewProps {
   slug: string;
   novelTitle: string;
   authorName?: string | null;
+  coverUrl?: string | null;
   episode: DemoEpisode;
   totalEpisodes: number;
 }
@@ -90,6 +91,7 @@ export function ReaderEpisodeView({
   slug,
   novelTitle,
   authorName,
+  coverUrl,
   episode,
   totalEpisodes,
 }: ReaderEpisodeViewProps) {
@@ -363,6 +365,17 @@ export function ReaderEpisodeView({
             {episode.title}
           </h1>
         </header>
+
+        {coverUrl && (
+          <figure>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={coverUrl}
+              alt={`${episode.title} 회차 표지`}
+              className="w-full aspect-video rounded-xl object-cover border border-stone-200/80"
+            />
+          </figure>
+        )}
 
         <div
           className={cn(

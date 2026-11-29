@@ -130,6 +130,7 @@ export async function POST(request: Request) {
       authorNote?: string | null;
       bookTitle?: string | null;
       bookAuthor?: string | null;
+      coverBlobKey?: string | null;
       tags?: string[];
       status?: string;
     };
@@ -180,6 +181,7 @@ export async function POST(request: Request) {
         wordCount,
         bookTitle: body.bookTitle?.trim() ? body.bookTitle.trim() : null,
         bookAuthor: body.bookAuthor?.trim() ? body.bookAuthor.trim() : null,
+        coverBlobKey: body.coverBlobKey ?? null,
         tags: Array.isArray(body.tags) ? body.tags : [],
         status: body.status === "published" ? "published" : "draft",
       })

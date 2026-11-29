@@ -5,8 +5,10 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Loader2,
   PenLine,
   Plus,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
@@ -51,6 +53,14 @@ export function NovelManageClient({ slug }: { slug: string }) {
   const [savingMeta, setSavingMeta] = useState(false);
   const [metaMessage, setMetaMessage] = useState<string | null>(null);
   const [metaError, setMetaError] = useState<string | null>(null);
+
+  const [coverStyleDraft, setCoverStyleDraft] = useState<string | null>(null);
+  const [generatingNovelCover, setGeneratingNovelCover] = useState(false);
+  const [generatingEpisodeId, setGeneratingEpisodeId] = useState<number | null>(
+    null
+  );
+  const [coverMessage, setCoverMessage] = useState<string | null>(null);
+  const [coverError, setCoverError] = useState<string | null>(null);
 
   const loadNovel = useCallback(async () => {
     setLoading(true);
@@ -153,6 +163,87 @@ export function NovelManageClient({ slug }: { slug: string }) {
       setMetaError("저장 중 네트워크 오류가 발생했습니다.");
     } finally {
       setSavingMeta(false);
+    }
+  }
+
+  async function handleGenerateNovelCover() {
+    if (!novel) return;
+    setGeneratingNovelCover(true);
+    setCoverError(null);
+    setCoverMessage(null);
+    try {
+      const styleNote = (coverStyleDraft ?? novel.coverStylePrompt ?? "").trim();
+      const res = await fetch("/api/covers/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "novel",
+          novelId: novel.id,
+          title: novel.title,
+          authorName: novel.authorName,
+          genre: novel.genre,
+          synopsis: novel.synopsis,
+          styleNote: styleNote || null,
+        }),
+      });
+      const data = (await res.json()) as {
+        novel?: NovelDTO | null;
+        error?: string;
+      };
+      if (!res.ok || !data.novel) {
+        setCoverError(data.error ?? "전체 표지 자동 생성에 실패했습니다.");
+        return;
+      }
+      setNovel(data.novel);
+      setCoverStyleDraft(data.novel.coverStylePrompt ?? "");
+      setCoverMessage("지은이 설명을 바탕으로 전체 표지를 생성했습니다!");
+    } catch {
+      setCoverError("표지 생성 중 네트워크 오류가 발생했습니다.");
+    } finally {
+      setGeneratingNovelCover(false);
+    }
+  }
+
+  async function handleGenerateEpisodeCover(ep: EntryDTO, epNum: number) {
+    if (!novel) return;
+    setGeneratingEpisodeId(ep.id);
+    setCoverError(null);
+    setCoverMessage(null);
+    try {
+      const res = await fetch("/api/covers/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "episode",
+          novelId: novel.id,
+          entryId: ep.id,
+          episodeNumber: epNum,
+          episodeTitle: ep.title,
+          episodeContent: ep.content,
+          authorNote: ep.authorNote,
+        }),
+      });
+      const data = (await res.json()) as {
+        entry?: EntryDTO | null;
+        usedNovelCoverReference?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.entry) {
+        setCoverError(data.error ?? "회차 표지 자동 생성에 실패했습니다.");
+        return;
+      }
+      setEpisodes((prev) =>
+        prev.map((item) => (item.id === ep.id ? data.entry! : item))
+      );
+      setCoverMessage(
+        data.usedNovelCoverReference
+          ? `제 ${epNum}화 표지를 전체 표지 화풍에 맞춰 생성했습니다!`
+          : `제 ${epNum}화 표지를 생성했습니다!`
+      );
+    } catch {
+      setCoverError("회차 표지 생성 중 네트워크 오류가 발생했습니다.");
+    } finally {
+      setGeneratingEpisodeId(null);
     }
   }
 
@@ -437,6 +528,90 @@ export function NovelManageClient({ slug }: { slug: string }) {
         </Card>
       )}
 
+      <Card className="rounded-2xl border border-stone-200 bg-white ring-0">
+        <CardHeader className="pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <CardTitle className="font-serif text-base font-bold text-stone-900">
+                전체 표지 · 시리즈 화풍 설정
+              </CardTitle>
+              <CardDescription className="text-[13px]">
+                지은이의 작품 설명(제목·장르·줄거리)을 바탕으로 전체 표지를 자동
+                생성하면, 각 회차 표지도 같은 화풍과 맥락을 이어갑니다.
+              </CardDescription>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              disabled={generatingNovelCover}
+              onClick={() => void handleGenerateNovelCover()}
+              className="shrink-0 rounded-xl bg-[#1e3a5f] text-white font-semibold hover:bg-[#162c49]"
+            >
+              {generatingNovelCover ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>전체 표지 그리는 중...</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>
+                    {coverUrl ? "전체 표지 다시 생성" : "설명 기반 전체 표지 생성"}
+                  </span>
+                </>
+              )}
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-col sm:flex-row items-start gap-4">
+            {coverUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={coverUrl}
+                alt={`${novel.title} 전체 표지`}
+                className="h-36 w-27 shrink-0 rounded-xl object-cover border border-stone-200"
+              />
+            ) : (
+              <div className="flex h-36 w-27 shrink-0 items-center justify-center rounded-xl border border-dashed border-stone-300 bg-stone-50 p-2 text-center text-[12px] text-stone-500">
+                전체 표지 없음
+              </div>
+            )}
+            <div className="flex-1 w-full space-y-2">
+              <Label
+                htmlFor="novel-cover-style"
+                className="text-[13px] font-semibold text-stone-700"
+              >
+                표지 화풍·분위기 메모 (선택 · 회차별 표지 기준 스타일)
+              </Label>
+              <Input
+                id="novel-cover-style"
+                type="text"
+                value={coverStyleDraft ?? novel.coverStylePrompt ?? ""}
+                onChange={(e) => setCoverStyleDraft(e.target.value)}
+                placeholder="예: 따뜻한 수채화와 펜화, 푸른 밤하늘과 별빛"
+                className="h-10 rounded-xl bg-stone-50 text-sm"
+              />
+              <p className="text-[13px] text-stone-500">
+                전체 표지를 먼저 만들어 두면 아래 회차별 표지 생성 시 전체 표지 이미지를 함께 참고해 일관된 시리즈 화풍으로 그려집니다.
+              </p>
+            </div>
+          </div>
+
+          {coverMessage && (
+            <div className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[13px] font-semibold text-emerald-800">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{coverMessage}</span>
+            </div>
+          )}
+          {coverError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[13px] font-medium text-rose-700">
+              {coverError}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-5">
         <Card className="rounded-3xl border border-slate-200 bg-white ring-0 shadow-sm">
           <CardHeader className="pb-2">
@@ -528,36 +703,68 @@ export function NovelManageClient({ slug }: { slug: string }) {
             episodes.map((ep, index) => {
               const epNum = ep.episode ?? index + 1;
               const isPublished = ep.status === "published";
+              const epCoverUrl = getImageUrl(ep.coverBlobKey);
+              const isGeneratingThis = generatingEpisodeId === ep.id;
               return (
                 <div
                   key={ep.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/60 px-4 py-3.5"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-stone-50/60 px-4 py-3.5"
                 >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-lg bg-[#ebf0f5] px-2 py-0.5 text-[13px] font-bold text-[#1e3a5f] tabular-nums">
-                        {epNum}화
-                      </span>
-                      <Badge
-                        className={
-                          isPublished
-                            ? "bg-emerald-100 text-emerald-700 text-[10px]"
-                            : "bg-amber-100 text-amber-800 text-[10px]"
-                        }
-                      >
-                        {isPublished ? "친구 공개" : "임시저장"}
-                      </Badge>
-                      <span className="text-sm font-bold text-slate-900 truncate">
-                        {ep.title}
-                      </span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    {epCoverUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={epCoverUrl}
+                        alt={`${epNum}화 표지`}
+                        className="w-24 aspect-video shrink-0 rounded-lg object-cover border border-stone-200"
+                      />
+                    )}
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-lg bg-[#ebf0f5] px-2 py-0.5 text-[13px] font-bold text-[#1e3a5f] tabular-nums">
+                          {epNum}화
+                        </span>
+                        <Badge
+                          className={
+                            isPublished
+                              ? "bg-emerald-100 text-emerald-700 text-[10px]"
+                              : "bg-amber-100 text-amber-800 text-[10px]"
+                          }
+                        >
+                          {isPublished ? "친구 공개" : "임시저장"}
+                        </Badge>
+                        <span className="text-sm font-bold text-stone-900 truncate">
+                          {ep.title}
+                        </span>
+                      </div>
+                      <p className="text-xs text-stone-500 tabular-nums">
+                        {ep.wordCount.toLocaleString()}자 ·{" "}
+                        {new Date(ep.updatedAt).toLocaleDateString("ko-KR")}
+                      </p>
                     </div>
-                    <p className="text-xs text-slate-500">
-                      {ep.wordCount.toLocaleString()}자 ·{" "}
-                      {new Date(ep.updatedAt).toLocaleDateString("ko-KR")}
-                    </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isGeneratingThis || busyId === ep.id}
+                      onClick={() => void handleGenerateEpisodeCover(ep, epNum)}
+                      className="min-h-9 rounded-xl bg-white text-xs text-[#1e3a5f]"
+                    >
+                      {isGeneratingThis ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span>표지 생성 중...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="h-3.5 w-3.5" />
+                          <span>{epCoverUrl ? "표지 다시 생성" : "회차 표지 생성"}</span>
+                        </>
+                      )}
+                    </Button>
                     <Button
                       type="button"
                       variant="outline"

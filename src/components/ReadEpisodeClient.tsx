@@ -6,7 +6,7 @@ import { ReaderEpisodeView } from "@/components/ReaderEpisodeView";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { DEMO_EPISODES, DEMO_NOVEL, type DemoEpisode } from "@/lib/demo-data";
-import type { EntryDTO, NovelDTO } from "@/lib/types";
+import { getImageUrl, type EntryDTO, type NovelDTO } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export function ReadEpisodeClient({
@@ -18,6 +18,7 @@ export function ReadEpisodeClient({
 }) {
   const [novelTitle, setNovelTitle] = useState<string>("");
   const [novelAuthorName, setNovelAuthorName] = useState<string | null>(null);
+  const [episodeCoverUrl, setEpisodeCoverUrl] = useState<string | null>(null);
   const [episodeView, setEpisodeView] = useState<DemoEpisode | null>(null);
   const [totalEpisodes, setTotalEpisodes] = useState<number>(1);
   const [loading, setLoading] = useState(true);
@@ -52,6 +53,7 @@ export function ReadEpisodeClient({
               .filter(Boolean);
             setNovelTitle(data.novel.title);
             setNovelAuthorName(data.novel.authorName ?? null);
+            setEpisodeCoverUrl(getImageUrl(matched.coverBlobKey));
             setTotalEpisodes(published.length);
             setEpisodeView({
               episode: matched.episode ?? 1,
@@ -138,6 +140,7 @@ export function ReadEpisodeClient({
       slug={slug}
       novelTitle={novelTitle}
       authorName={novelAuthorName}
+      coverUrl={episodeCoverUrl}
       episode={episodeView}
       totalEpisodes={totalEpisodes}
     />

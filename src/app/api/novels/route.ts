@@ -123,6 +123,7 @@ export async function POST(request: Request) {
       synopsis?: string;
       genre?: string | null;
       coverBlobKey?: string | null;
+      coverStylePrompt?: string | null;
       visibility?: string;
       status?: string;
     };
@@ -156,6 +157,9 @@ export async function POST(request: Request) {
         synopsis: body.synopsis?.trim() ?? "",
         genre: body.genre?.trim() ? body.genre.trim() : null,
         coverBlobKey: body.coverBlobKey ?? null,
+        coverStylePrompt: body.coverStylePrompt?.trim()
+          ? body.coverStylePrompt.trim()
+          : null,
         visibility,
         status,
       })

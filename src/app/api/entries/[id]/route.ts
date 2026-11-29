@@ -86,6 +86,7 @@ export async function PATCH(
       episode?: number | null;
       bookTitle?: string | null;
       bookAuthor?: string | null;
+      coverBlobKey?: string | null;
       tags?: string[];
       status?: string;
     };
@@ -98,6 +99,7 @@ export async function PATCH(
       episode?: number | null;
       bookTitle?: string | null;
       bookAuthor?: string | null;
+      coverBlobKey?: string | null;
       tags?: string[];
       status?: string;
       updatedAt: Date;
@@ -133,6 +135,9 @@ export async function PATCH(
       updates.bookAuthor = body.bookAuthor?.trim()
         ? body.bookAuthor.trim()
         : null;
+    }
+    if (body.coverBlobKey !== undefined) {
+      updates.coverBlobKey = body.coverBlobKey;
     }
     if (Array.isArray(body.tags)) {
       updates.tags = body.tags;

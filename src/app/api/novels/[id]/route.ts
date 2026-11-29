@@ -32,6 +32,7 @@ export async function PATCH(
       status?: string;
       visibility?: string;
       coverBlobKey?: string | null;
+      coverStylePrompt?: string | null;
     };
 
     const updates: {
@@ -42,6 +43,7 @@ export async function PATCH(
       status?: string;
       visibility?: string;
       coverBlobKey?: string | null;
+      coverStylePrompt?: string | null;
       updatedAt: Date;
     } = {
       updatedAt: new Date(),
@@ -75,6 +77,11 @@ export async function PATCH(
     }
     if (body.coverBlobKey !== undefined) {
       updates.coverBlobKey = body.coverBlobKey;
+    }
+    if (body.coverStylePrompt !== undefined) {
+      updates.coverStylePrompt = body.coverStylePrompt?.trim()
+        ? body.coverStylePrompt.trim()
+        : null;
     }
 
     const db = getDb();

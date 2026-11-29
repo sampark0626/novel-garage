@@ -9,6 +9,7 @@ export const novels = pgTable("novels", {
   synopsis: text("synopsis").notNull().default(""),
   genre: text("genre"),
   coverBlobKey: text("cover_blob_key"),
+  coverStylePrompt: text("cover_style_prompt"),
   visibility: text("visibility").notNull().default("unlisted"),
   status: text("status").notNull().default("ongoing"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -29,6 +30,7 @@ export const entries = pgTable("entries", {
   wordCount: integer("word_count").notNull().default(0),
   bookTitle: text("book_title"),
   bookAuthor: text("book_author"),
+  coverBlobKey: text("cover_blob_key"),
   tags: text("tags")
     .array()
     .notNull()

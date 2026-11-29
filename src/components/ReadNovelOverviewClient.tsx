@@ -335,26 +335,37 @@ export function ReadNovelOverviewClient({ slug }: { slug: string }) {
           <div className="divide-y divide-stone-200 rounded-2xl border border-stone-200 bg-white overflow-hidden">
             {episodes.map((ep, index) => {
               const epNum = ep.episode ?? index + 1;
+              const epCoverUrl = getImageUrl(ep.coverBlobKey);
               return (
                 <Link
                   key={ep.id}
                   href={`/read/${slug}/${epNum}`}
                   className="group flex items-center justify-between gap-3 px-5 py-4 min-h-14 hover:bg-stone-50 transition-colors"
                 >
-                  <div className="min-w-0 space-y-1 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[13px] font-bold text-[#1e3a5f] tabular-nums shrink-0">
-                        제 {epNum}화
-                      </span>
-                      <span className="text-sm font-bold text-stone-900 group-hover:text-[#1e3a5f] transition-colors line-clamp-2 sm:truncate">
-                        {ep.title}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3 text-[13px] text-stone-500 tabular-nums">
-                      <span>
-                        {new Date(ep.updatedAt).toLocaleDateString("ko-KR")}
-                      </span>
-                      <span>{ep.wordCount.toLocaleString()}자</span>
+                  <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                    {epCoverUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={epCoverUrl}
+                        alt={`제 ${epNum}화 표지`}
+                        className="w-24 sm:w-28 aspect-video shrink-0 rounded-lg object-cover border border-stone-200"
+                      />
+                    )}
+                    <div className="min-w-0 space-y-1 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[13px] font-bold text-[#1e3a5f] tabular-nums shrink-0">
+                          제 {epNum}화
+                        </span>
+                        <span className="text-sm font-bold text-stone-900 group-hover:text-[#1e3a5f] transition-colors line-clamp-2 sm:truncate">
+                          {ep.title}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-[13px] text-stone-500 tabular-nums">
+                        <span>
+                          {new Date(ep.updatedAt).toLocaleDateString("ko-KR")}
+                        </span>
+                        <span>{ep.wordCount.toLocaleString()}자</span>
+                      </div>
                     </div>
                   </div>
                   <span className="inline-flex items-center gap-1 shrink-0 text-[13px] font-semibold text-[#1e3a5f]">

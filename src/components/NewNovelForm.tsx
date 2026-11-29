@@ -18,18 +18,72 @@ export function NewNovelForm() {
   const [slug, setSlug] = useState("");
   const [genre, setGenre] = useState("");
   const [synopsis, setSynopsis] = useState("");
+  const [coverStylePrompt, setCoverStylePrompt] = useState("");
   const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [generatedCoverBlobKey, setGeneratedCoverBlobKey] = useState<
+    string | null
+  >(null);
   const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
+  const [generatingCover, setGeneratingCover] = useState(false);
+  const [coverMessage, setCoverMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0] ?? null;
     setCoverFile(file);
-    if (coverPreviewUrl) {
+    setGeneratedCoverBlobKey(null);
+    setCoverMessage(null);
+    if (coverPreviewUrl && coverPreviewUrl.startsWith("blob:")) {
       URL.revokeObjectURL(coverPreviewUrl);
     }
     setCoverPreviewUrl(file ? URL.createObjectURL(file) : null);
+  }
+
+  async function handleGenerateNovelCover() {
+    if (!title.trim()) {
+      setError("전체 표지를 자동 생성하려면 먼저 작품 제목을 입력해 주세요.");
+      return;
+    }
+
+    setGeneratingCover(true);
+    setError(null);
+    setCoverMessage(null);
+    try {
+      const res = await fetch("/api/covers/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "novel",
+          title: title.trim(),
+          authorName: authorName.trim() || null,
+          genre: genre.trim() || null,
+          synopsis: synopsis.trim(),
+          styleNote: coverStylePrompt.trim() || null,
+        }),
+      });
+      const data = (await res.json()) as {
+        blobKey?: string;
+        url?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.blobKey || !data.url) {
+        setError(data.error ?? "전체 표지 자동 생성에 실패했습니다.");
+        return;
+      }
+
+      if (coverPreviewUrl && coverPreviewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(coverPreviewUrl);
+      }
+      setCoverFile(null);
+      setGeneratedCoverBlobKey(data.blobKey);
+      setCoverPreviewUrl(data.url);
+      setCoverMessage("작품 설명을 바탕으로 전체 표지를 완성했습니다.");
+    } catch {
+      setError("표지 생성 중 네트워크 오류가 발생했습니다.");
+    } finally {
+      setGeneratingCover(false);
+    }
   }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -43,7 +97,7 @@ export function NewNovelForm() {
     setError(null);
 
     try {
-      let coverBlobKey: string | null = null;
+      let coverBlobKey: string | null = generatedCoverBlobKey;
       if (coverFile) {
         const formData = new FormData();
         formData.append("file", coverFile);
@@ -74,6 +128,7 @@ export function NewNovelForm() {
           genre: genre.trim() || null,
           synopsis: synopsis.trim(),
           coverBlobKey,
+          coverStylePrompt: coverStylePrompt.trim() || null,
           visibility: "unlisted",
           status: "ongoing",
         }),
@@ -192,32 +247,80 @@ export function NewNovelForm() {
             />
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="cover" className="font-semibold">
-              표지 이미지 (선택 · 10MB 이하)
-            </Label>
+          <div className="space-y-3 rounded-2xl border border-stone-200 bg-stone-50/70 p-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <Label htmlFor="cover" className="font-semibold text-stone-900">
+                  전체 표지 이미지 (AI 자동 생성 또는 직접 업로드)
+                </Label>
+                <p className="text-[13px] text-stone-600 mt-0.5">
+                  작품 설명(줄거리)을 바탕으로 전체 표지를 그리면, 이후 각 회차
+                  표지도 같은 화풍으로 맞춰집니다.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                disabled={generatingCover || submitting}
+                onClick={() => void handleGenerateNovelCover()}
+                className="shrink-0 rounded-xl bg-[#1e3a5f] text-white font-semibold hover:bg-[#162c49]"
+              >
+                {generatingCover ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>표지 그리는 중...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>설명 기반 표지 자동 생성</span>
+                  </>
+                )}
+              </Button>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="coverStylePrompt" className="text-[13px] font-medium text-stone-700">
+                표지 화풍·분위기 메모 (선택 · 회차별 표지에도 이어집니다)
+              </Label>
+              <Input
+                id="coverStylePrompt"
+                name="coverStylePrompt"
+                type="text"
+                value={coverStylePrompt}
+                onChange={(e) => setCoverStylePrompt(e.target.value)}
+                placeholder="예: 따뜻한 수채화와 잉크 펜화, 푸른 밤하늘과 금빛 별빛 분위기"
+                className="h-10 rounded-xl bg-white px-3.5 text-sm"
+              />
+            </div>
+
             <Input
               id="cover"
               name="cover"
               type="file"
               accept="image/*"
               onChange={handleFileChange}
-              className="h-auto rounded-xl border-dashed bg-stone-50/70 px-3.5 py-3 text-sm file:mr-4 file:h-auto file:rounded-lg file:bg-[#ebf0f5] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#1e3a5f]"
+              className="h-auto rounded-xl border-dashed bg-white px-3.5 py-2.5 text-sm file:mr-4 file:h-auto file:rounded-lg file:bg-[#ebf0f5] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#1e3a5f]"
             />
+
             {coverPreviewUrl && (
-              <div className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-stone-50 p-3">
+              <div className="flex items-center gap-4 rounded-xl border border-stone-200 bg-white p-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={coverPreviewUrl}
                   alt="표지 미리보기"
-                  className="h-20 w-14 rounded-lg object-cover border border-stone-200"
+                  className="h-28 w-21 shrink-0 rounded-lg object-cover border border-stone-200"
                 />
-                <div className="text-xs text-stone-600 space-y-0.5">
-                  <p className="font-semibold text-stone-900 flex items-center gap-1">
-                    <ImagePlus className="h-3.5 w-3.5 text-[#1e3a5f]" />
-                    <span>표지 이미지 선택됨</span>
+                <div className="text-[13px] text-stone-600 space-y-1">
+                  <p className="font-semibold text-stone-900 flex items-center gap-1.5">
+                    <ImagePlus className="h-4 w-4 text-[#1e3a5f]" />
+                    <span>
+                      {generatedCoverBlobKey
+                        ? "AI 전체 표지 준비됨"
+                        : "표지 이미지 선택됨"}
+                    </span>
                   </p>
-                  <p>{coverFile?.name}</p>
+                  <p>{coverMessage ?? coverFile?.name ?? "작품 저장 시 함께 적용됩니다."}</p>
                 </div>
               </div>
             )}
