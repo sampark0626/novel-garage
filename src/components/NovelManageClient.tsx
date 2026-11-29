@@ -280,36 +280,40 @@ export function NovelManageClient({ slug }: { slug: string }) {
           <div className="space-y-1.5">
             <Link
               href="/novel"
-              className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-indigo-600"
+              className="inline-flex items-center gap-1 text-[13px] font-medium text-stone-500 hover:text-[#1e3a5f] transition-colors"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>내 소설 책장</span>
             </Link>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold text-slate-900">
+              <h1 className="font-serif text-2xl font-bold text-stone-900">
                 {novel.title}
               </h1>
-              {novel.genre && <Badge variant="outline">{novel.genre}</Badge>}
+              {novel.genre && (
+                <span className="text-[13px] font-medium text-stone-500">
+                  · {novel.genre}
+                </span>
+              )}
             </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-semibold text-indigo-700">
-                ✍️ 작가명(예명): {novel.authorName || "미설정"}
+            <div className="flex flex-wrap items-center gap-2 text-[13px]">
+              <span className="font-semibold text-[#1e3a5f]">
+                작가명(예명): {novel.authorName || "미설정"}
               </span>
               <button
                 type="button"
                 onClick={openMetaEditor}
-                className="rounded-lg border border-indigo-200 bg-indigo-50/70 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors"
+                className="rounded-lg border border-stone-200 bg-white px-2.5 py-0.5 text-[12px] font-semibold text-[#1e3a5f] hover:bg-[#ebf0f5] transition-colors"
               >
                 예명·정보 수정
               </button>
               {metaMessage && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                  <CheckCircle2 className="h-3 w-3" />
+                <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-700">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
                   <span>{metaMessage}</span>
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-600 max-w-xl">
+            <p className="text-sm text-stone-600 max-w-xl">
               {novel.synopsis || "소개글이 없습니다."}
             </p>
           </div>
@@ -330,7 +334,7 @@ export function NovelManageClient({ slug }: { slug: string }) {
             href={`/novel/${novel.slug}/write`}
             className={cn(
               buttonVariants({ size: "lg" }),
-              "min-h-10 rounded-xl bg-indigo-600 px-4 py-2 h-auto font-semibold text-white hover:bg-indigo-700"
+              "min-h-10 rounded-xl bg-[#1e3a5f] px-4 py-2 h-auto font-semibold text-white hover:bg-[#162c49]"
             )}
           >
             <Plus className="h-4 w-4" />
@@ -342,12 +346,12 @@ export function NovelManageClient({ slug }: { slug: string }) {
       <Separator />
 
       {editingMeta && (
-        <Card className="rounded-3xl border border-indigo-200 bg-indigo-50/30 ring-0 shadow-sm">
+        <Card className="rounded-2xl border border-[#1e3a5f]/30 bg-white ring-0">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base font-bold text-slate-900">
-              ✍️ 작품 정보 · 작가명(예명) 수정
+            <CardTitle className="font-serif text-base font-bold text-stone-900">
+              작품 정보 · 작가명(예명) 수정
             </CardTitle>
-            <CardDescription className="text-xs">
+            <CardDescription className="text-[13px]">
               작가명(예명)이나 작품 제목·장르·소개를 언제든 고칠 수 있습니다.
             </CardDescription>
           </CardHeader>
@@ -355,7 +359,7 @@ export function NovelManageClient({ slug }: { slug: string }) {
             <form onSubmit={handleSaveMeta} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-title" className="text-xs font-semibold">
+                  <Label htmlFor="edit-title" className="text-[13px] font-semibold">
                     작품 제목 *
                   </Label>
                   <Input
@@ -363,13 +367,13 @@ export function NovelManageClient({ slug }: { slug: string }) {
                     value={editTitle}
                     onChange={(e) => setEditTitle(e.target.value)}
                     required
-                    className="h-10 rounded-xl bg-white text-sm"
+                    className="h-10 rounded-xl bg-stone-50 text-sm"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <Label
                     htmlFor="edit-author-name"
-                    className="text-xs font-semibold"
+                    className="text-[13px] font-semibold"
                   >
                     작가명 (예명)
                   </Label>
@@ -378,11 +382,11 @@ export function NovelManageClient({ slug }: { slug: string }) {
                     value={editAuthorName}
                     onChange={(e) => setEditAuthorName(e.target.value)}
                     placeholder="예: 별빛기차 (비우면 삭제)"
-                    className="h-10 rounded-xl bg-white text-sm"
+                    className="h-10 rounded-xl bg-stone-50 text-sm"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-genre" className="text-xs font-semibold">
+                  <Label htmlFor="edit-genre" className="text-[13px] font-semibold">
                     장르
                   </Label>
                   <Input
@@ -390,12 +394,12 @@ export function NovelManageClient({ slug }: { slug: string }) {
                     value={editGenre}
                     onChange={(e) => setEditGenre(e.target.value)}
                     placeholder="예: 판타지, SF"
-                    className="h-10 rounded-xl bg-white text-sm"
+                    className="h-10 rounded-xl bg-stone-50 text-sm"
                   />
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="edit-synopsis" className="text-xs font-semibold">
+                <Label htmlFor="edit-synopsis" className="text-[13px] font-semibold">
                   작품 소개 (줄거리)
                 </Label>
                 <Textarea
@@ -403,11 +407,11 @@ export function NovelManageClient({ slug }: { slug: string }) {
                   value={editSynopsis}
                   onChange={(e) => setEditSynopsis(e.target.value)}
                   rows={3}
-                  className="rounded-xl bg-white text-sm"
+                  className="rounded-xl bg-stone-50 text-sm"
                 />
               </div>
               {metaError && (
-                <p className="text-xs font-medium text-rose-600">{metaError}</p>
+                <p className="text-[13px] font-medium text-rose-600">{metaError}</p>
               )}
               <div className="flex items-center justify-end gap-2">
                 <Button
@@ -423,7 +427,7 @@ export function NovelManageClient({ slug }: { slug: string }) {
                   type="submit"
                   size="sm"
                   disabled={savingMeta}
-                  className="rounded-xl bg-indigo-600 text-white hover:bg-indigo-700"
+                  className="rounded-xl bg-[#1e3a5f] text-white hover:bg-[#162c49]"
                 >
                   {savingMeta ? "저장 중..." : "저장하기"}
                 </Button>
@@ -471,8 +475,8 @@ export function NovelManageClient({ slug }: { slug: string }) {
                   className={cn(
                     "min-h-8 rounded-lg px-3 py-1 text-xs font-semibold transition-colors",
                     novel.status === opt.value
-                      ? "bg-indigo-600 text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      ? "bg-[#1e3a5f] text-white"
+                      : "bg-stone-100 text-stone-600 hover:bg-stone-200"
                   )}
                 >
                   {opt.label}
@@ -510,15 +514,15 @@ export function NovelManageClient({ slug }: { slug: string }) {
               <p className="text-sm font-medium text-slate-700">
                 아직 작성된 회차가 없습니다.
               </p>
-              <Link
-                href={`/novel/${novel.slug}/write`}
-                className={cn(
-                  buttonVariants({ size: "default" }),
-                  "rounded-xl bg-indigo-600 text-white"
-                )}
-              >
-                ✍️ 1화 쓰러 가기
-              </Link>
+                <Link
+                  href={`/novel/${novel.slug}/write`}
+                  className={cn(
+                    buttonVariants({ size: "default" }),
+                    "rounded-xl bg-[#1e3a5f] text-white hover:bg-[#162c49]"
+                  )}
+                >
+                  1화 쓰러 가기
+                </Link>
             </div>
           ) : (
             episodes.map((ep, index) => {
@@ -531,7 +535,7 @@ export function NovelManageClient({ slug }: { slug: string }) {
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-lg bg-indigo-100 px-2 py-0.5 font-mono text-xs font-bold text-indigo-700">
+                      <span className="rounded-lg bg-[#ebf0f5] px-2 py-0.5 text-[13px] font-bold text-[#1e3a5f] tabular-nums">
                         {epNum}화
                       </span>
                       <Badge
@@ -589,7 +593,7 @@ export function NovelManageClient({ slug }: { slug: string }) {
                         href={`/read/${novel.slug}/${epNum}`}
                         className={cn(
                           buttonVariants({ variant: "ghost", size: "sm" }),
-                          "min-h-9 rounded-xl text-xs text-indigo-700"
+                          "min-h-9 rounded-xl text-xs text-[#1e3a5f]"
                         )}
                       >
                         읽기

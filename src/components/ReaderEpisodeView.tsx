@@ -5,6 +5,7 @@ import {
   ArrowRight,
   BookOpen,
   Heart,
+  Library,
   MessageCircleHeart,
   Send,
   ShieldCheck,
@@ -13,17 +14,8 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import type { DemoComment, DemoEpisode } from "@/lib/demo-data";
 import { cn } from "@/lib/utils";
 
@@ -42,7 +34,7 @@ interface ReaderPrefs {
 const PREFS_STORAGE_KEY = "novel-garage-reader-prefs";
 
 const DEFAULT_PREFS: ReaderPrefs = {
-  fontFamily: "sans",
+  fontFamily: "serif",
   fontSize: "md",
   lineHeight: "relaxed",
   paperTheme: "white",
@@ -72,25 +64,25 @@ const PAPER_THEME_CLASS: Record<
   { card: string; title: string; body: string; divider: string; meta: string }
 > = {
   white: {
-    card: "border-slate-200 bg-white",
-    title: "text-slate-900",
-    body: "text-slate-800",
-    divider: "text-indigo-400",
-    meta: "border-slate-100 text-slate-500",
+    card: "border-stone-200 bg-white",
+    title: "text-stone-900",
+    body: "text-stone-800",
+    divider: "text-[#1e3a5f]/70",
+    meta: "border-stone-200 text-stone-500",
   },
   cream: {
     card: "border-amber-200/80 bg-[#fdf8ee]",
     title: "text-stone-900",
     body: "text-stone-800",
-    divider: "text-amber-600/70",
-    meta: "border-amber-200/60 text-stone-500",
+    divider: "text-amber-700/70",
+    meta: "border-amber-200/60 text-stone-600",
   },
   dark: {
-    card: "border-slate-800 bg-slate-900",
-    title: "text-slate-100",
-    body: "text-slate-200",
-    divider: "text-indigo-400",
-    meta: "border-slate-800 text-slate-400",
+    card: "border-stone-800 bg-stone-900",
+    title: "text-stone-100",
+    body: "text-stone-200",
+    divider: "text-stone-400",
+    meta: "border-stone-800 text-stone-400",
   },
 };
 
@@ -116,7 +108,7 @@ export function ReaderEpisodeView({
         if (!raw) return;
         const parsed = JSON.parse(raw) as Partial<ReaderPrefs>;
         setPrefs({
-          fontFamily: parsed.fontFamily === "serif" ? "serif" : "sans",
+          fontFamily: parsed.fontFamily === "sans" ? "sans" : "serif",
           fontSize:
             parsed.fontSize === "sm" || parsed.fontSize === "lg"
               ? parsed.fontSize
@@ -191,23 +183,33 @@ export function ReaderEpisodeView({
     <div className="space-y-6 sm:space-y-7">
       <div
         aria-hidden="true"
-        className="fixed top-0 left-0 right-0 z-40 h-[3px] bg-slate-200/50"
+        className="fixed top-0 left-0 right-0 z-40 h-[3px] bg-stone-200/70"
       >
         <div
-          className="h-full bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-500 transition-[width] duration-150"
+          className="h-full bg-[#1e3a5f] transition-[width] duration-150"
           style={{ width: `${scrollProgress}%` }}
         />
       </div>
 
       <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <Link
-            href={`/read/${slug}`}
-            className="inline-flex items-center gap-1.5 min-h-10 text-sm font-semibold text-slate-600 hover:text-indigo-600 transition-colors min-w-0"
-          >
-            <ArrowLeft className="h-4 w-4 shrink-0" />
-            <span className="truncate">{novelTitle} · 목차</span>
-          </Link>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 text-[13px] font-semibold">
+            <Link
+              href={`/read/${slug}`}
+              className="inline-flex items-center gap-1.5 min-h-9 text-stone-700 hover:text-[#1e3a5f] transition-colors min-w-0"
+            >
+              <ArrowLeft className="h-4 w-4 shrink-0" />
+              <span className="truncate">{novelTitle} · 목차</span>
+            </Link>
+            <span className="text-stone-300">|</span>
+            <Link
+              href="/read"
+              className="inline-flex items-center gap-1 min-h-9 text-stone-500 hover:text-[#1e3a5f] transition-colors shrink-0"
+            >
+              <Library className="h-3.5 w-3.5" />
+              <span>다른 작품</span>
+            </Link>
+          </div>
 
           <Button
             type="button"
@@ -215,8 +217,8 @@ export function ReaderEpisodeView({
             size="sm"
             onClick={() => setSettingsOpen((v) => !v)}
             className={cn(
-              "min-h-10 rounded-xl bg-white px-3.5 text-xs font-semibold shrink-0",
-              settingsOpen && "border-indigo-300 bg-indigo-50 text-indigo-700"
+              "min-h-10 rounded-xl bg-white px-3.5 text-[13px] font-semibold shrink-0",
+              settingsOpen && "border-[#1e3a5f] bg-[#ebf0f5] text-[#1e3a5f]"
             )}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -225,132 +227,130 @@ export function ReaderEpisodeView({
         </div>
 
         {settingsOpen && (
-          <Card className="rounded-2xl border border-indigo-100 bg-white ring-0 shadow-md">
-            <CardContent className="p-4 space-y-3.5 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-slate-600">글꼴</span>
-                <div className="inline-flex rounded-xl bg-slate-100 p-1">
-                  {(
-                    [
-                      { id: "sans", label: "고딕 (깔끔)" },
-                      { id: "serif", label: "명조 (소설책)" },
-                    ] as const
-                  ).map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => updatePrefs({ fontFamily: item.id })}
-                      className={cn(
-                        "min-h-8 rounded-lg px-3 py-1 font-semibold transition-colors",
-                        prefs.fontFamily === item.id
-                          ? "bg-white text-indigo-700 shadow-xs"
-                          : "text-slate-600 hover:text-slate-900"
-                      )}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
+          <div className="rounded-2xl border border-stone-200 bg-white p-4 space-y-3.5 text-[13px]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-stone-700">글꼴</span>
+              <div className="inline-flex rounded-xl bg-stone-100 p-1">
+                {(
+                  [
+                    { id: "serif", label: "명조 (소설책)" },
+                    { id: "sans", label: "고딕 (깔끔)" },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => updatePrefs({ fontFamily: item.id })}
+                    className={cn(
+                      "min-h-8 rounded-lg px-3 py-1 font-semibold transition-colors",
+                      prefs.fontFamily === item.id
+                        ? "bg-white text-[#1e3a5f]"
+                        : "text-stone-600 hover:text-stone-900"
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
               </div>
+            </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-slate-600">글자 크기</span>
-                <div className="inline-flex rounded-xl bg-slate-100 p-1">
-                  {(
-                    [
-                      { id: "sm", label: "작게" },
-                      { id: "md", label: "보통" },
-                      { id: "lg", label: "크게" },
-                    ] as const
-                  ).map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => updatePrefs({ fontSize: item.id })}
-                      className={cn(
-                        "min-h-8 rounded-lg px-3 py-1 font-semibold transition-colors",
-                        prefs.fontSize === item.id
-                          ? "bg-white text-indigo-700 shadow-xs"
-                          : "text-slate-600 hover:text-slate-900"
-                      )}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-stone-700">글자 크기</span>
+              <div className="inline-flex rounded-xl bg-stone-100 p-1">
+                {(
+                  [
+                    { id: "sm", label: "작게" },
+                    { id: "md", label: "보통" },
+                    { id: "lg", label: "크게" },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => updatePrefs({ fontSize: item.id })}
+                    className={cn(
+                      "min-h-8 rounded-lg px-3 py-1 font-semibold transition-colors",
+                      prefs.fontSize === item.id
+                        ? "bg-white text-[#1e3a5f]"
+                        : "text-stone-600 hover:text-stone-900"
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
               </div>
+            </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-slate-600">줄간격</span>
-                <div className="inline-flex rounded-xl bg-slate-100 p-1">
-                  {(
-                    [
-                      { id: "normal", label: "보통" },
-                      { id: "relaxed", label: "여유 있게" },
-                    ] as const
-                  ).map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => updatePrefs({ lineHeight: item.id })}
-                      className={cn(
-                        "min-h-8 rounded-lg px-3 py-1 font-semibold transition-colors",
-                        prefs.lineHeight === item.id
-                          ? "bg-white text-indigo-700 shadow-xs"
-                          : "text-slate-600 hover:text-slate-900"
-                      )}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-stone-700">줄간격</span>
+              <div className="inline-flex rounded-xl bg-stone-100 p-1">
+                {(
+                  [
+                    { id: "normal", label: "보통" },
+                    { id: "relaxed", label: "여유 있게" },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => updatePrefs({ lineHeight: item.id })}
+                    className={cn(
+                      "min-h-8 rounded-lg px-3 py-1 font-semibold transition-colors",
+                      prefs.lineHeight === item.id
+                        ? "bg-white text-[#1e3a5f]"
+                        : "text-stone-600 hover:text-stone-900"
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
               </div>
+            </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-slate-600">배경 테마</span>
-                <div className="inline-flex rounded-xl bg-slate-100 p-1">
-                  {(
-                    [
-                      { id: "white", label: "☀️ 화이트" },
-                      { id: "cream", label: "📜 크림" },
-                      { id: "dark", label: "🌙 다크" },
-                    ] as const
-                  ).map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => updatePrefs({ paperTheme: item.id })}
-                      className={cn(
-                        "min-h-8 rounded-lg px-3 py-1 font-semibold transition-colors",
-                        prefs.paperTheme === item.id
-                          ? "bg-slate-900 text-white shadow-xs"
-                          : "text-slate-600 hover:text-slate-900"
-                      )}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-stone-700">배경 테마</span>
+              <div className="inline-flex rounded-xl bg-stone-100 p-1">
+                {(
+                  [
+                    { id: "white", label: "화이트" },
+                    { id: "cream", label: "크림" },
+                    { id: "dark", label: "다크" },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => updatePrefs({ paperTheme: item.id })}
+                    className={cn(
+                      "min-h-8 rounded-lg px-3 py-1 font-semibold transition-colors",
+                      prefs.paperTheme === item.id
+                        ? "bg-stone-900 text-white"
+                        : "text-stone-600 hover:text-stone-900"
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         )}
       </div>
 
       <article
         className={cn(
-          "-mx-4 rounded-none border-y px-5 py-7 sm:mx-0 sm:rounded-3xl sm:border sm:p-10 shadow-sm space-y-6 transition-colors",
+          "-mx-4 rounded-none border-y px-5 py-7 sm:mx-0 sm:rounded-2xl sm:border sm:p-10 space-y-6 transition-colors",
           theme.card,
           prefs.fontFamily === "serif" ? "font-serif" : "font-sans"
         )}
       >
         <header className={cn("space-y-2 border-b pb-5", theme.meta)}>
-          <div className="flex flex-wrap items-center justify-between gap-2 font-sans">
-            <span className="font-mono text-xs font-bold text-indigo-500">
+          <div className="flex flex-wrap items-center justify-between gap-2 font-sans tabular-nums">
+            <span className="text-[13px] font-bold text-[#1e3a5f]">
               제 {episode.episode}화
               {authorName ? ` · 지은이 ${authorName}` : ""}
             </span>
-            <span className="text-xs">
+            <span className="text-[13px]">
               {episode.publishedAt} · {episode.wordCount.toLocaleString()}자
             </span>
           </div>
@@ -390,16 +390,14 @@ export function ReaderEpisodeView({
         </div>
       </article>
 
-      <Card className="rounded-3xl border border-indigo-100 bg-gradient-to-br from-indigo-50/80 to-sky-50/70 ring-0">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-bold text-indigo-950">
-            ✍️ {authorName ? `${authorName} 작가의 말` : "작가의 말"}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="text-sm leading-relaxed text-slate-700">
+      <section className="rounded-2xl border border-stone-200 bg-white p-5 space-y-2">
+        <h2 className="text-sm font-bold text-[#1e3a5f]">
+          {authorName ? `${authorName} 작가의 말` : "작가의 말"}
+        </h2>
+        <p className="text-sm leading-relaxed text-stone-700">
           {episode.authorNote}
-        </CardContent>
-      </Card>
+        </p>
+      </section>
 
       <div className="hidden md:flex flex-wrap items-center justify-between gap-3">
         {prevEp ? (
@@ -414,51 +412,60 @@ export function ReaderEpisodeView({
             <span>이전 화 ({prevEp}화)</span>
           </Link>
         ) : (
-          <span className="text-xs font-medium text-slate-400">
+          <span className="text-[13px] font-medium text-stone-500">
             첫 번째 회차입니다
           </span>
         )}
 
-        <Link
-          href={`/read/${slug}`}
-          className={cn(
-            buttonVariants({ variant: "ghost" }),
-            "min-h-11 rounded-xl px-4 py-2.5 h-auto font-semibold text-slate-600"
-          )}
-        >
-          목차
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            href={`/read/${slug}`}
+            className={cn(
+              buttonVariants({ variant: "ghost" }),
+              "min-h-11 rounded-xl px-4 py-2.5 h-auto font-semibold text-stone-700"
+            )}
+          >
+            목차
+          </Link>
+          <Link
+            href="/read"
+            className={cn(
+              buttonVariants({ variant: "ghost" }),
+              "min-h-11 rounded-xl px-4 py-2.5 h-auto font-semibold text-stone-600"
+            )}
+          >
+            작품 목록
+          </Link>
+        </div>
 
         {nextEp ? (
           <Link
             href={`/read/${slug}/${nextEp}`}
             className={cn(
               buttonVariants({ size: "default" }),
-              "min-h-11 rounded-xl bg-indigo-600 px-4 py-2.5 h-auto font-semibold text-white hover:bg-indigo-700"
+              "min-h-11 rounded-xl bg-[#1e3a5f] px-4 py-2.5 h-auto font-semibold text-white hover:bg-[#162c49]"
             )}
           >
             <span>다음 화 ({nextEp}화)</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
         ) : (
-          <span className="rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-500">
-            다음 화를 기다려 주세요 ✨
+          <span className="rounded-xl bg-stone-100 px-3.5 py-2 text-[13px] font-semibold text-stone-600">
+            다음 화를 기다려 주세요
           </span>
         )}
       </div>
 
-      <Separator />
-
-      <Card className="rounded-3xl border border-slate-200 bg-white ring-0 shadow-sm">
-        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <section className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-stone-200 pb-4">
           <div>
-            <CardTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <h2 className="text-base font-bold text-stone-900 flex items-center gap-2">
               <MessageCircleHeart className="h-4 w-4 text-rose-500" />
               <span>친구들의 응원 한마디</span>
-            </CardTitle>
-            <CardDescription className="text-xs text-slate-500 mt-0.5">
-              악플 방지를 위해 승인된 실명으로만 작성됩니다 (현재 미리보기 모드)
-            </CardDescription>
+            </h2>
+            <p className="text-[13px] text-stone-500 mt-0.5">
+              악플 방지를 위해 승인된 실명으로만 작성됩니다.
+            </p>
           </div>
 
           <Button
@@ -466,70 +473,62 @@ export function ReaderEpisodeView({
             variant={liked ? "default" : "outline"}
             onClick={() => setLiked((v) => !v)}
             className={cn(
-              "min-h-10 rounded-full px-4 font-semibold transition-transform active:scale-95 w-full sm:w-auto",
+              "min-h-10 rounded-full px-4 font-semibold transition-colors w-full sm:w-auto tabular-nums",
               liked
-                ? "bg-rose-500 text-white hover:bg-rose-600"
-                : "bg-white border-rose-200 text-rose-600 hover:bg-rose-50"
+                ? "bg-rose-600 text-white hover:bg-rose-700"
+                : "bg-white border-rose-200 text-rose-700 hover:bg-rose-50"
             )}
           >
             <Heart className={cn("h-4 w-4", liked && "fill-white")} />
             <span>좋아요 {heartCount}</span>
           </Button>
-        </CardHeader>
+        </div>
 
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/50 px-3 py-2 text-xs">
-            <ShieldCheck className="h-4 w-4 text-indigo-600 shrink-0" />
-            <span className="text-slate-600">
-              작성자: <strong className="text-slate-900">{verifiedName}</strong>
-            </span>
-            <Badge className="bg-indigo-100 text-indigo-700 text-[10px]">
-              실명 고정
-            </Badge>
-          </div>
+        <div className="flex flex-wrap items-center gap-2 text-[13px] text-stone-600">
+          <ShieldCheck className="h-4 w-4 text-[#1e3a5f] shrink-0" />
+          <span>
+            실명 고정: <strong className="text-stone-900">{verifiedName}</strong>
+          </span>
+        </div>
 
-          <form
-            onSubmit={handleAddComment}
-            className="flex flex-col sm:flex-row gap-2"
+        <form
+          onSubmit={handleAddComment}
+          className="flex flex-col sm:flex-row gap-2"
+        >
+          <Input
+            type="text"
+            value={cheerMessage}
+            onChange={(e) => setCheerMessage(e.target.value)}
+            placeholder={`${verifiedName} 이름으로 응원 한마디를 남겨주세요`}
+            className="flex-1 h-11 rounded-xl bg-stone-50 text-base sm:text-sm"
+          />
+          <Button
+            type="submit"
+            className="h-11 rounded-xl bg-[#1e3a5f] px-4 font-semibold text-white hover:bg-[#162c49] shrink-0 w-full sm:w-auto"
           >
-            <Input
-              type="text"
-              value={cheerMessage}
-              onChange={(e) => setCheerMessage(e.target.value)}
-              placeholder={`${verifiedName} 이름으로 응원 한마디를 남겨주세요!`}
-              className="flex-1 h-11 rounded-xl bg-slate-50 text-base sm:text-sm"
-            />
-            <Button
-              type="submit"
-              className="h-11 rounded-xl px-4 font-semibold shrink-0 w-full sm:w-auto"
-            >
-              <Send className="h-3.5 w-3.5" />
-              <span>남기기</span>
-            </Button>
-          </form>
+            <Send className="h-3.5 w-3.5" />
+            <span>남기기</span>
+          </Button>
+        </form>
 
-          <div className="space-y-2.5">
-            {comments.map((c) => (
-              <div
-                key={c.id}
-                className="rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3 space-y-1"
-              >
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-900">{c.nickname}</span>
-                  <span className="text-slate-400">{c.createdAt}</span>
-                </div>
-                <p className="text-sm leading-relaxed text-slate-700">
-                  {c.message}
-                </p>
+        <div className="divide-y divide-stone-100">
+          {comments.map((c) => (
+            <div key={c.id} className="py-3 space-y-1">
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="font-bold text-stone-900">{c.nickname}</span>
+                <span className="text-stone-500">{c.createdAt}</span>
               </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+              <p className="text-sm leading-relaxed text-stone-700">
+                {c.message}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <nav
         aria-label="모바일 회차 이동"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(15,23,42,0.06)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-stone-200 bg-white/95 backdrop-blur px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
       >
         <div className="grid grid-cols-4 gap-1.5 max-w-md mx-auto">
           {prevEp ? (
@@ -537,14 +536,14 @@ export function ReaderEpisodeView({
               href={`/read/${slug}/${prevEp}`}
               className={cn(
                 buttonVariants({ variant: "outline" }),
-                "min-h-11 rounded-xl px-2 text-xs font-semibold bg-white"
+                "min-h-11 rounded-xl px-2 text-[13px] font-semibold bg-white"
               )}
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>이전</span>
             </Link>
           ) : (
-            <span className="flex min-h-11 items-center justify-center rounded-xl border border-slate-100 bg-slate-50 text-[11px] font-medium text-slate-400">
+            <span className="flex min-h-11 items-center justify-center rounded-xl border border-stone-100 bg-stone-50 text-[13px] font-medium text-stone-400">
               첫 화
             </span>
           )}
@@ -553,41 +552,37 @@ export function ReaderEpisodeView({
             href={`/read/${slug}`}
             className={cn(
               buttonVariants({ variant: "ghost" }),
-              "min-h-11 rounded-xl px-2 text-xs font-semibold text-slate-700"
+              "min-h-11 rounded-xl px-2 text-[13px] font-semibold text-stone-700"
             )}
           >
             <BookOpen className="h-3.5 w-3.5" />
             <span>목차</span>
           </Link>
 
-          <Button
-            type="button"
-            variant={liked ? "default" : "outline"}
-            onClick={() => setLiked((v) => !v)}
+          <Link
+            href="/read"
             className={cn(
-              "min-h-11 rounded-xl px-2 text-xs font-semibold",
-              liked
-                ? "bg-rose-500 text-white hover:bg-rose-600"
-                : "bg-white border-rose-200 text-rose-600"
+              buttonVariants({ variant: "ghost" }),
+              "min-h-11 rounded-xl px-2 text-[13px] font-semibold text-stone-700"
             )}
           >
-            <Heart className={cn("h-3.5 w-3.5", liked && "fill-white")} />
-            <span>{heartCount}</span>
-          </Button>
+            <Library className="h-3.5 w-3.5" />
+            <span>서재</span>
+          </Link>
 
           {nextEp ? (
             <Link
               href={`/read/${slug}/${nextEp}`}
               className={cn(
                 buttonVariants({ size: "default" }),
-                "min-h-11 rounded-xl bg-indigo-600 px-2 text-xs font-semibold text-white hover:bg-indigo-700"
+                "min-h-11 rounded-xl bg-[#1e3a5f] px-2 text-[13px] font-semibold text-white hover:bg-[#162c49]"
               )}
             >
               <span>다음</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           ) : (
-            <span className="flex min-h-11 items-center justify-center rounded-xl bg-slate-100 text-[11px] font-semibold text-slate-500">
+            <span className="flex min-h-11 items-center justify-center rounded-xl bg-stone-100 text-[13px] font-semibold text-stone-600">
               최신화
             </span>
           )}

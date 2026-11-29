@@ -1,10 +1,9 @@
 "use client";
 
-import { PenLine, Sparkles } from "lucide-react";
+import { BookOpen, Feather, Home, PenLine, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UserStatusBadge } from "@/components/UserStatusBadge";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { CATEGORIES } from "@/lib/categories";
 import { cn } from "@/lib/utils";
@@ -13,20 +12,18 @@ export function GarageSidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="hidden md:flex md:w-68 md:shrink-0 md:flex-col border-r border-sidebar-border bg-sidebar">
+    <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col border-r border-sidebar-border bg-sidebar">
       <div className="px-5 py-5 border-b border-sidebar-border space-y-4">
         <Link href="/" className="flex items-center gap-3 group">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-sm shadow-indigo-200 transition-transform group-hover:scale-105">
-            <Sparkles className="h-5 w-5" />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1e3a5f] text-white transition-colors group-hover:bg-[#162c49]">
+            <Feather className="h-4.5 w-4.5" />
           </span>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <p className="text-base font-bold tracking-tight text-sidebar-foreground group-hover:text-primary transition-colors">
-                Novel Garage
-              </p>
-            </div>
-            <p className="text-[11px] font-semibold tracking-wider text-indigo-600">
-              나의 소설 집필실
+          <div className="min-w-0">
+            <p className="font-serif text-[16px] font-bold tracking-tight text-stone-900 group-hover:text-[#1e3a5f] transition-colors truncate">
+              준선이의 소설 집필실
+            </p>
+            <p className="text-[13px] font-medium text-stone-500">
+              Novel Garage
             </p>
           </div>
         </Link>
@@ -35,7 +32,7 @@ export function GarageSidebar() {
           href="/novel"
           className={cn(
             buttonVariants({ size: "default" }),
-            "w-full h-10 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-semibold shadow-sm shadow-indigo-200 hover:opacity-95"
+            "w-full h-10 rounded-xl bg-[#1e3a5f] text-white text-sm font-semibold hover:bg-[#162c49] transition-colors duration-200"
           )}
         >
           <PenLine className="h-4 w-4" />
@@ -47,23 +44,20 @@ export function GarageSidebar() {
         <Link
           href="/"
           className={cn(
-            "flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
+            "flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-150",
             pathname === "/"
-              ? "bg-indigo-50 text-indigo-700 font-semibold ring-1 ring-indigo-200/80"
-              : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              ? "bg-[#ebf0f5] text-[#1e3a5f] font-semibold"
+              : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
           )}
         >
-          <span className="flex items-center gap-3">
-            <span>🏠</span>
-            <span>스튜디오 홈</span>
+          <span className="flex items-center gap-2.5">
+            <Home className="h-4 w-4 shrink-0" />
+            <span>집필실 홈</span>
           </span>
-          {pathname === "/" && (
-            <span className="h-2 w-2 rounded-full bg-indigo-500" />
-          )}
         </Link>
 
-        <div className="pt-4 pb-1.5 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-          창고 서랍
+        <div className="pt-4 pb-1.5 px-3 text-[13px] font-semibold text-stone-400">
+          집필실 서랍
         </div>
 
         {CATEGORIES.map((cat) => {
@@ -74,70 +68,67 @@ export function GarageSidebar() {
               key={cat.slug}
               href={href}
               className={cn(
-                "flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
+                "flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-150",
                 active
-                  ? "bg-indigo-50 text-indigo-700 font-semibold ring-1 ring-indigo-200/80"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  ? "bg-[#ebf0f5] text-[#1e3a5f] font-semibold"
+                  : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
               )}
             >
-              <span className="flex items-center gap-3">
-                <span>{cat.emoji}</span>
+              <span className="flex items-center gap-2.5">
+                <span aria-hidden="true">{cat.emoji}</span>
                 <span>{cat.label}</span>
               </span>
-              {active && (
-                <span className="h-2 w-2 rounded-full bg-indigo-500" />
-              )}
             </Link>
           );
         })}
 
-        <div className="pt-4 pb-1.5 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-          관리
+        <div className="pt-4 pb-1.5 px-3 text-[13px] font-semibold text-stone-400">
+          독자 · 관리
         </div>
+
+        <Link
+          href="/read"
+          className={cn(
+            "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-150",
+            pathname === "/read" || pathname.startsWith("/read/")
+              ? "bg-[#ebf0f5] text-[#1e3a5f] font-semibold"
+              : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
+          )}
+        >
+          <BookOpen className="h-4 w-4 shrink-0" />
+          <span>독자 서재 둘러보기</span>
+        </Link>
 
         <Link
           href="/members"
           className={cn(
-            "flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
+            "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-150",
             pathname === "/members"
-              ? "bg-indigo-50 text-indigo-700 font-semibold ring-1 ring-indigo-200/80"
-              : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              ? "bg-[#ebf0f5] text-[#1e3a5f] font-semibold"
+              : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
           )}
         >
-          <span className="flex items-center gap-3">
-            <span>👥</span>
-            <span>친구 승인 관리</span>
-          </span>
-          {pathname === "/members" && (
-            <span className="h-2 w-2 rounded-full bg-indigo-500" />
-          )}
+          <Users className="h-4 w-4 shrink-0" />
+          <span>친구 승인 관리</span>
         </Link>
       </nav>
 
-      <div className="p-4 pb-14 border-t border-sidebar-border space-y-3">
+      <div className="p-4 pb-12 border-t border-sidebar-border space-y-3">
         <div className="flex items-center justify-between px-1">
           <UserStatusBadge />
         </div>
-        <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/90 to-sky-50/80 p-4 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-indigo-950">
-              🚀 친구 공유 서재
-            </span>
-            <Badge className="bg-white/90 text-indigo-700 border border-indigo-200 text-[10px]">
-              미리보기
-            </Badge>
-          </div>
-          <p className="text-xs leading-relaxed text-slate-600">
-            친구들에게 링크를 보냈을 때 보이는 독자 화면을 바로 확인해 보세요.
+        <div className="border-t border-stone-200 pt-3 space-y-1.5">
+          <p className="text-[13px] font-semibold text-stone-800">
+            친구 공유 서재
+          </p>
+          <p className="text-[13px] leading-relaxed text-stone-500">
+            초대한 친구들에게 보이는 작품 목록 화면을 바로 확인합니다.
           </p>
           <Link
-            href="/read/sample-novel"
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "w-full rounded-xl bg-white border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-semibold"
-            )}
+            href="/read"
+            className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#1e3a5f] hover:underline"
           >
-            독자 화면 미리보기 →
+            <span>독자 서재로 이동 →</span>
           </Link>
         </div>
       </div>
@@ -149,14 +140,14 @@ export function GarageMobileHeader() {
   const pathname = usePathname();
 
   return (
-    <header className="md:hidden sticky top-0 z-20 border-b border-border bg-white/95 backdrop-blur">
+    <header className="md:hidden sticky top-0 z-20 border-b border-stone-200 bg-white/95 backdrop-blur">
       <div className="flex items-center justify-between gap-2 px-4 py-2.5">
         <Link href="/" className="flex items-center gap-2 min-w-0">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white">
-            <Sparkles className="h-4 w-4" />
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#1e3a5f] text-white">
+            <Feather className="h-4 w-4" />
           </span>
-          <span className="font-bold tracking-tight text-foreground truncate">
-            Novel Garage
+          <span className="font-serif text-[15px] font-bold tracking-tight text-stone-900 truncate">
+            준선이의 소설 집필실
           </span>
         </Link>
         <div className="flex items-center gap-2 shrink-0">
@@ -165,10 +156,10 @@ export function GarageMobileHeader() {
             href="/novel"
             className={cn(
               buttonVariants({ size: "xs" }),
-              "min-h-8 rounded-full bg-indigo-600 text-white px-3 font-semibold"
+              "min-h-8 rounded-full bg-[#1e3a5f] text-white px-3 text-[13px] font-semibold hover:bg-[#162c49]"
             )}
           >
-            ✍️ 소설 집필실
+            집필실
           </Link>
         </div>
       </div>
@@ -180,13 +171,13 @@ export function GarageMobileHeader() {
         <Link
           href="/"
           className={cn(
-            "shrink-0 inline-flex items-center min-h-9 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
+            "shrink-0 inline-flex items-center min-h-9 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
             pathname === "/"
-              ? "bg-indigo-600 text-white"
-              : "bg-slate-100 text-slate-600"
+              ? "bg-[#1e3a5f] text-white"
+              : "bg-stone-100 text-stone-700"
           )}
         >
-          🏠 홈
+          홈
         </Link>
         {CATEGORIES.map((cat) => {
           const href = `/${cat.slug}`;
@@ -196,10 +187,10 @@ export function GarageMobileHeader() {
               key={cat.slug}
               href={href}
               className={cn(
-                "shrink-0 inline-flex items-center min-h-9 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                "shrink-0 inline-flex items-center min-h-9 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
                 active
-                  ? "bg-indigo-600 text-white"
-                  : "bg-slate-100 text-slate-600"
+                  ? "bg-[#1e3a5f] text-white"
+                  : "bg-stone-100 text-stone-700"
               )}
             >
               {cat.emoji} {cat.label}
@@ -207,15 +198,26 @@ export function GarageMobileHeader() {
           );
         })}
         <Link
-          href="/members"
+          href="/read"
           className={cn(
-            "shrink-0 inline-flex items-center min-h-9 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
-            pathname === "/members"
-              ? "bg-indigo-600 text-white"
-              : "bg-slate-100 text-slate-600"
+            "shrink-0 inline-flex items-center min-h-9 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
+            pathname === "/read" || pathname.startsWith("/read/")
+              ? "bg-[#1e3a5f] text-white"
+              : "bg-stone-100 text-stone-700"
           )}
         >
-          👥 친구 승인
+          독자 서재
+        </Link>
+        <Link
+          href="/members"
+          className={cn(
+            "shrink-0 inline-flex items-center min-h-9 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
+            pathname === "/members"
+              ? "bg-[#1e3a5f] text-white"
+              : "bg-stone-100 text-stone-700"
+          )}
+        >
+          친구 승인
         </Link>
       </nav>
     </header>

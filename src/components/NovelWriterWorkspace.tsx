@@ -529,13 +529,13 @@ export function NovelWriterWorkspace({
             </Badge>
             <Link
               href={novel ? `/novel/${novel.slug}` : "/novel"}
-              className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-indigo-600 transition-colors"
+              className="inline-flex items-center gap-1 font-medium text-stone-500 hover:text-[#1e3a5f] transition-colors"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>{displayNovelTitle}</span>
             </Link>
-            <span className="text-slate-300">/</span>
-            <Badge className="bg-indigo-100 text-indigo-700 font-semibold">
+            <span className="text-stone-300">/</span>
+            <Badge className="bg-[#ebf0f5] text-[#1e3a5f] font-semibold">
               {loadingNovel
                 ? "불러오는 중..."
                 : `제 ${displayEpisodeNumber}화 ${savedEntryId ? "편집" : "집필 중"}`}
@@ -561,7 +561,7 @@ export function NovelWriterWorkspace({
                 onSubmit={handleSavePenName}
                 className="inline-flex flex-wrap items-center gap-1.5"
               >
-                <span className="font-semibold text-indigo-700">
+                <span className="font-semibold text-[#1e3a5f]">
                   ✍️ 예명:
                 </span>
                 <Input
@@ -569,13 +569,13 @@ export function NovelWriterWorkspace({
                   value={penNameInput}
                   onChange={(e) => setPenNameInput(e.target.value)}
                   placeholder="작가명 입력"
-                  className="h-7 w-36 rounded-lg bg-slate-50 px-2 text-xs"
+                  className="h-7 w-36 rounded-lg bg-stone-50 px-2 text-xs"
                 />
                 <Button
                   type="submit"
                   size="xs"
                   disabled={savingPenName}
-                  className="h-7 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
+                  className="h-7 rounded-lg bg-[#1e3a5f] text-white hover:bg-[#162c49]"
                 >
                   {savingPenName ? "저장..." : "저장"}
                 </Button>
@@ -593,7 +593,7 @@ export function NovelWriterWorkspace({
               <span className="inline-flex items-center gap-1.5">
                 <span>
                   ✍️ 작가명(예명):{" "}
-                  <strong className="text-slate-900">
+                  <strong className="text-stone-900">
                     {novel?.authorName || "미설정"}
                   </strong>
                 </span>
@@ -601,7 +601,7 @@ export function NovelWriterWorkspace({
                   type="button"
                   disabled={!novel}
                   onClick={openPenNameEditor}
-                  className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+                  className="rounded-md bg-stone-100 px-2 py-0.5 text-[12px] font-semibold text-[#1e3a5f] hover:bg-[#ebf0f5] disabled:opacity-50 transition-colors"
                 >
                   {novel?.authorName ? "예명 수정" : "예명 설정"}
                 </button>
@@ -610,7 +610,7 @@ export function NovelWriterWorkspace({
             {publishedLink && (
               <Link
                 href={publishedLink}
-                className="font-semibold text-indigo-600 hover:underline"
+                className="font-semibold text-[#1e3a5f] hover:underline"
               >
                 📖 친구 공유 화면에서 방금 쓴 글 보기 →
               </Link>
@@ -619,15 +619,15 @@ export function NovelWriterWorkspace({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl bg-slate-100 p-1">
+          <div className="inline-flex rounded-xl bg-stone-100 p-1">
             <button
               type="button"
               onClick={() => setMode("write")}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all",
+                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
                 mode === "write"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-500 hover:text-slate-900"
+                  ? "bg-white text-stone-900 shadow-xs"
+                  : "text-stone-500 hover:text-stone-900"
               )}
             >
               <PenLine className="h-3.5 w-3.5" />
@@ -637,10 +637,10 @@ export function NovelWriterWorkspace({
               type="button"
               onClick={() => setMode("preview")}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all",
+                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
                 mode === "preview"
-                  ? "bg-white text-indigo-700 shadow-xs"
-                  : "text-slate-500 hover:text-slate-900"
+                  ? "bg-white text-[#1e3a5f] shadow-xs"
+                  : "text-stone-500 hover:text-stone-900"
               )}
             >
               <Eye className="h-3.5 w-3.5" />
@@ -657,12 +657,12 @@ export function NovelWriterWorkspace({
           >
             {focusMode ? (
               <>
-                <PanelRightOpen className="h-4 w-4 text-indigo-600" />
+                <PanelRightOpen className="h-4 w-4 text-[#1e3a5f]" />
                 <span>참고 서랍 열기</span>
               </>
             ) : (
               <>
-                <PanelRightClose className="h-4 w-4 text-slate-500" />
+                <PanelRightClose className="h-4 w-4 text-stone-500" />
                 <span>집중 모드</span>
               </>
             )}
@@ -677,9 +677,9 @@ export function NovelWriterWorkspace({
             className="rounded-xl min-h-10 h-10 bg-white font-semibold"
           >
             {savingAction === "draft" ? (
-              <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
+              <Loader2 className="h-4 w-4 animate-spin text-[#1e3a5f]" />
             ) : (
-              <Save className="h-4 w-4 text-indigo-600" />
+              <Save className="h-4 w-4 text-[#1e3a5f]" />
             )}
             <span>임시저장</span>
           </Button>
@@ -689,7 +689,7 @@ export function NovelWriterWorkspace({
             size="sm"
             disabled={savingAction !== null || loadingNovel || !novel}
             onClick={() => void handleSave("published")}
-            className="rounded-xl min-h-10 h-10 bg-indigo-600 text-white font-semibold hover:bg-indigo-700"
+            className="rounded-xl min-h-10 h-10 bg-[#1e3a5f] text-white font-semibold hover:bg-[#162c49]"
           >
             {savingAction === "published" ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -728,7 +728,7 @@ export function NovelWriterWorkspace({
       <div className="lg:hidden">
         <a
           href="#writer-reference-drawer"
-          className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-2.5 min-h-10 text-xs font-semibold text-indigo-700"
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-4 py-2.5 min-h-10 text-xs font-semibold text-[#1e3a5f]"
         >
           <span>🧰</span>
           <span>창고 참고 서랍(아이디어·로케·독후감·이전 화) 바로 보기 ↓</span>
@@ -771,21 +771,21 @@ export function NovelWriterWorkspace({
                     <button
                       type="button"
                       onClick={() => insertSnippet("\n\n***\n\n")}
-                      className="rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:text-indigo-700 transition-colors"
+                      className="rounded-lg bg-white border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 hover:border-[#1e3a5f] hover:text-[#1e3a5f] transition-colors"
                     >
                       장면 전환 ✦ ✦ ✦
                     </button>
                     <button
                       type="button"
                       onClick={() => insertSnippet("「」")}
-                      className="rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:text-indigo-700 transition-colors"
+                      className="rounded-lg bg-white border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 hover:border-[#1e3a5f] hover:text-[#1e3a5f] transition-colors"
                     >
                       대사 「 」
                     </button>
                     <button
                       type="button"
                       onClick={() => insertSnippet("( )")}
-                      className="rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:text-indigo-700 transition-colors"
+                      className="rounded-lg bg-white border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 hover:border-[#1e3a5f] hover:text-[#1e3a5f] transition-colors"
                     >
                       속마음 ( )
                     </button>
@@ -827,20 +827,20 @@ export function NovelWriterWorkspace({
                     onChange={(e) => setAuthorNote(e.target.value)}
                     rows={3}
                     placeholder="예: 이번 화는 지난주 여행에서 찍은 기차역 사진을 떠올리며 썼어요!"
-                    className="min-h-20 rounded-xl border-slate-200 bg-indigo-50/30 px-3.5 py-2.5 text-base sm:text-sm"
+                    className="min-h-20 rounded-xl border-stone-200 bg-stone-50/60 px-3.5 py-2.5 text-base sm:text-sm"
                   />
                 </div>
               </>
             ) : (
               <div className="space-y-6">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div className="flex items-center justify-between border-b border-stone-200 pb-4">
                   <div>
-                    <p className="text-xs font-semibold text-indigo-600">
+                    <p className="text-xs font-semibold text-[#1e3a5f]">
                       {displayNovelTitle}
                       {novel?.authorName ? ` · 지은이 ${novel.authorName}` : ""} ·
                       제 {displayEpisodeNumber}화 (미리보기)
                     </p>
-                    <h2 className="mt-1 text-2xl font-bold text-slate-900">
+                    <h2 className="mt-1 font-serif text-2xl font-bold text-stone-900">
                       {title.trim() ||
                         `제${displayEpisodeNumber}화 제목을 입력해 주세요`}
                     </h2>
@@ -848,9 +848,9 @@ export function NovelWriterWorkspace({
                   <Badge variant="secondary">독자 뷰 시뮬레이션</Badge>
                 </div>
 
-                <div className="prose-novel space-y-5 min-h-[340px] text-[17px] leading-8 text-slate-800">
+                <div className="prose-novel font-serif space-y-5 min-h-[340px] text-[17px] leading-8 text-stone-800">
                   {previewParagraphs.length === 0 ? (
-                    <p className="text-sm text-slate-400 py-16 text-center">
+                    <p className="text-sm text-stone-400 py-16 text-center">
                       아직 작성된 본문이 없습니다. &apos;집필&apos; 탭에서
                       이야기를 적어보세요.
                     </p>
@@ -859,7 +859,7 @@ export function NovelWriterWorkspace({
                       para === "***" ? (
                         <p
                           key={idx}
-                          className="py-3 text-center text-sm tracking-[0.5em] text-indigo-400"
+                          className="py-3 text-center text-sm tracking-[0.5em] text-[#1e3a5f]/70"
                         >
                           ✦ ✦ ✦
                         </p>
@@ -873,8 +873,8 @@ export function NovelWriterWorkspace({
                 </div>
 
                 {authorNote.trim() && (
-                  <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 space-y-1">
-                    <p className="text-xs font-bold text-indigo-900">
+                  <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4 space-y-1">
+                    <p className="text-xs font-bold text-[#1e3a5f]">
                       ✍️{" "}
                       {novel?.authorName
                         ? `${novel.authorName} 작가의 말`
@@ -909,10 +909,10 @@ export function NovelWriterWorkspace({
                       setQuickError(null);
                     }}
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                      "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold transition-colors",
                       showQuickAdd
-                        ? "bg-slate-200 text-slate-700"
-                        : "bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                        ? "bg-stone-200 text-stone-700"
+                        : "bg-[#ebf0f5] text-[#1e3a5f] hover:bg-stone-200"
                     )}
                   >
                     {showQuickAdd ? (
@@ -1003,10 +1003,10 @@ export function NovelWriterWorkspace({
                           setSelectedNoteId(null);
                         }}
                         className={cn(
-                          "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-all",
+                          "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors",
                           active
-                            ? "bg-indigo-600 text-white shadow-xs"
-                            : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                            ? "bg-[#1e3a5f] text-white"
+                            : "bg-stone-100 text-stone-600 hover:bg-stone-200"
                         )}
                       >
                         <span>{tab.emoji}</span>
@@ -1020,9 +1020,9 @@ export function NovelWriterWorkspace({
               <CardContent className="space-y-2.5 pt-0">
                 {activeTab === "prev" ? (
                   prevEpisode ? (
-                    <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 space-y-2.5 max-h-96 overflow-y-auto">
+                    <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4 space-y-2.5 max-h-96 overflow-y-auto">
                       <div className="flex items-center justify-between">
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-indigo-700">
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1e3a5f]">
                           <BookOpen className="h-3.5 w-3.5" />
                           <span>
                             제 {prevEpisode.episode ?? "?"}화 내용 확인
@@ -1061,7 +1061,7 @@ export function NovelWriterWorkspace({
                       href={
                         activeTab === "all" ? "/idea/new" : `/${activeTab}/new`
                       }
-                      className="inline-block font-semibold text-indigo-600 hover:underline"
+                      className="inline-block font-semibold text-[#1e3a5f] hover:underline"
                     >
                       + 새{" "}
                       {activeTab === "all"
@@ -1085,12 +1085,12 @@ export function NovelWriterWorkspace({
                         <div
                           key={note.id}
                           className={cn(
-                            "rounded-2xl border p-3.5 transition-all space-y-2",
+                            "rounded-2xl border p-3.5 transition-colors space-y-2",
                             isPinned
-                              ? "border-amber-300 bg-amber-50/40 shadow-xs"
+                              ? "border-amber-300 bg-amber-50/40"
                               : expanded
-                                ? "border-indigo-300 bg-indigo-50/40 shadow-xs"
-                                : "border-slate-200 bg-slate-50/50 hover:border-slate-300 hover:bg-white"
+                                ? "border-[#1e3a5f]/50 bg-[#ebf0f5]/40"
+                                : "border-stone-200 bg-stone-50/50 hover:border-stone-300 hover:bg-white"
                           )}
                         >
                           <div className="flex items-start justify-between gap-2">
@@ -1238,7 +1238,7 @@ export function NovelWriterWorkspace({
                               onClick={() =>
                                 handlePullSnippet(buildInsertSnippet(note))
                               }
-                              className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#ebf0f5] px-2.5 py-1 text-[12px] font-semibold text-[#1e3a5f] hover:bg-stone-200 transition-colors"
                             >
                               <ArrowDownToLine className="h-3 w-3" />
                               <span>본문에 불러오기</span>
@@ -1246,7 +1246,7 @@ export function NovelWriterWorkspace({
 
                             <Link
                               href={`/${normalizedCat}/${note.id}`}
-                              className="text-[11px] font-medium text-slate-400 hover:text-indigo-600 transition-colors"
+                              className="text-[12px] font-medium text-stone-500 hover:text-[#1e3a5f] transition-colors"
                             >
                               상세 열기 →
                             </Link>
@@ -1334,7 +1334,7 @@ export function NovelWriterWorkspace({
                     handlePullSnippet(zoomedImage.snippet);
                     setZoomedImage(null);
                   }}
-                  className="rounded-xl bg-indigo-600 text-white hover:bg-indigo-700"
+                  className="rounded-xl bg-[#1e3a5f] text-white hover:bg-[#162c49]"
                 >
                   <ArrowDownToLine className="h-3.5 w-3.5" />
                   <span>설명을 본문에 불러오기</span>

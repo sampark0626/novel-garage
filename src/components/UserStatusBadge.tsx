@@ -2,7 +2,6 @@
 
 import { LogOut } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 export function UserStatusBadge() {
@@ -10,9 +9,9 @@ export function UserStatusBadge() {
 
   if (isLocalDev) {
     return (
-      <Badge variant="outline" className="rounded-full text-[10px] text-slate-500">
+      <span className="hidden sm:inline text-[13px] font-medium text-stone-500">
         로컬 미리보기
-      </Badge>
+      </span>
     );
   }
 
@@ -23,17 +22,11 @@ export function UserStatusBadge() {
     user.approvedName ?? user.realName ?? user.fullName ?? user.email;
 
   return (
-    <div className="flex items-center gap-1.5">
-      <Badge
-        className={
-          isAuthor
-            ? "bg-indigo-100 text-indigo-700 text-[10px]"
-            : "bg-sky-100 text-sky-700 text-[10px]"
-        }
-      >
-        {isAuthor ? "작가" : "친구"}
-      </Badge>
-      <span className="max-w-20 sm:max-w-28 truncate text-[11px] font-medium text-slate-600">
+    <div className="flex items-center gap-2">
+      <span className="text-[13px] font-semibold text-[#1e3a5f]">
+        {isAuthor ? "작가" : "독자"}
+      </span>
+      <span className="max-w-24 sm:max-w-32 truncate text-[13px] font-medium text-stone-700">
         {displayName}
       </span>
       <Button
@@ -42,9 +35,10 @@ export function UserStatusBadge() {
         size="icon-xs"
         onClick={() => void logout()}
         title="로그아웃"
-        className="text-slate-400 hover:text-slate-700"
+        aria-label="로그아웃"
+        className="text-stone-500 hover:text-stone-900"
       >
-        <LogOut className="h-3 w-3" />
+        <LogOut className="h-3.5 w-3.5" />
       </Button>
     </div>
   );

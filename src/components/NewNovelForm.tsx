@@ -4,7 +4,6 @@ import { ImagePlus, Loader2, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -203,19 +202,19 @@ export function NewNovelForm() {
               type="file"
               accept="image/*"
               onChange={handleFileChange}
-              className="h-auto rounded-xl border-dashed bg-slate-50/70 px-3.5 py-3 text-sm file:mr-4 file:h-auto file:rounded-lg file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700"
+              className="h-auto rounded-xl border-dashed bg-stone-50/70 px-3.5 py-3 text-sm file:mr-4 file:h-auto file:rounded-lg file:bg-[#ebf0f5] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#1e3a5f]"
             />
             {coverPreviewUrl && (
-              <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+              <div className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-stone-50 p-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={coverPreviewUrl}
                   alt="표지 미리보기"
-                  className="h-20 w-14 rounded-lg object-cover border border-slate-200"
+                  className="h-20 w-14 rounded-lg object-cover border border-stone-200"
                 />
-                <div className="text-xs text-slate-600 space-y-0.5">
-                  <p className="font-semibold text-slate-900 flex items-center gap-1">
-                    <ImagePlus className="h-3.5 w-3.5 text-indigo-600" />
+                <div className="text-xs text-stone-600 space-y-0.5">
+                  <p className="font-semibold text-stone-900 flex items-center gap-1">
+                    <ImagePlus className="h-3.5 w-3.5 text-[#1e3a5f]" />
                     <span>표지 이미지 선택됨</span>
                   </p>
                   <p>{coverFile?.name}</p>
@@ -224,16 +223,16 @@ export function NewNovelForm() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 space-y-1.5">
+          <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4 space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-slate-900">
+              <span className="text-sm font-semibold text-stone-900">
                 공유 범위 설정
               </span>
-              <Badge className="bg-indigo-100 text-indigo-700">
+              <span className="text-[13px] font-semibold text-[#1e3a5f]">
                 실명 승인 친구 전용
-              </Badge>
+              </span>
             </div>
-            <p className="text-xs leading-relaxed text-slate-600">
+            <p className="text-[13px] leading-relaxed text-stone-600">
               검색엔진에는 노출되지 않으며, Google 로그인 후 작가가 실명
               승인한 친구만 공유 링크를 통해 읽을 수 있습니다.
             </p>
@@ -258,7 +257,7 @@ export function NewNovelForm() {
             <Button
               type="submit"
               disabled={submitting}
-              className="w-full sm:w-auto min-h-11 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-2.5 h-auto font-semibold text-white shadow-sm shadow-indigo-200"
+              className="w-full sm:w-auto min-h-11 rounded-xl bg-[#1e3a5f] px-5 py-2.5 h-auto font-semibold text-white hover:bg-[#162c49]"
             >
               {submitting ? (
                 <>

@@ -3,7 +3,6 @@
 import { Eye, PenLine, Settings2, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -89,7 +88,7 @@ export function NovelBookshelfClient() {
         return (
           <Card
             key={novel.id}
-            className="rounded-3xl border border-indigo-100 bg-white ring-0 shadow-sm overflow-hidden flex flex-col"
+            className="rounded-2xl border border-stone-200 bg-white ring-0 overflow-hidden flex flex-col"
           >
             <CardHeader className="pb-3 flex-1">
               <div className="flex items-start gap-4">
@@ -98,18 +97,18 @@ export function NovelBookshelfClient() {
                   <img
                     src={coverUrl}
                     alt={`${novel.title} 표지`}
-                    className="h-36 w-26 shrink-0 rounded-2xl object-cover border border-slate-200 shadow-sm"
+                    className="h-36 w-26 shrink-0 rounded-xl object-cover border border-stone-200"
                   />
                 ) : (
-                  <div className="relative flex h-36 w-26 shrink-0 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-sky-500 p-3 text-white shadow-md shadow-indigo-200/70">
-                    <span className="text-[10px] font-semibold text-indigo-100">
+                  <div className="relative flex h-36 w-26 shrink-0 flex-col justify-between overflow-hidden rounded-xl bg-[#1e3a5f] p-3 text-white">
+                    <span className="text-[11px] font-medium text-stone-200">
                       {STATUS_LABELS[novel.status] ?? "연재중"}
                     </span>
                     <div>
-                      <p className="text-xs font-bold leading-snug line-clamp-3">
+                      <p className="font-serif text-xs font-bold leading-snug line-clamp-3">
                         {novel.title}
                       </p>
-                      <p className="mt-1 text-[10px] text-indigo-100 truncate">
+                      <p className="mt-1 text-[11px] text-stone-200 truncate tabular-nums">
                         {novel.authorName ? `${novel.authorName} · ` : ""}
                         {totalEps}화
                       </p>
@@ -118,45 +117,39 @@ export function NovelBookshelfClient() {
                 )}
 
                 <div className="min-w-0 flex-1 space-y-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge className="bg-indigo-100 text-indigo-700">
-                      {STATUS_LABELS[novel.status] ?? novel.status}
-                    </Badge>
-                    {novel.genre && (
-                      <Badge variant="outline">{novel.genre}</Badge>
-                    )}
-                    <Badge variant="secondary">
-                      공개 {publishedEps} / 전체 {totalEps}화
-                    </Badge>
-                  </div>
-                  <CardTitle className="text-lg font-bold text-slate-900">
+                  <p className="text-[13px] font-medium text-stone-500 tabular-nums">
+                    {STATUS_LABELS[novel.status] ?? novel.status}
+                    {novel.genre ? ` · ${novel.genre}` : ""}
+                    {` · 공개 ${publishedEps} / 전체 ${totalEps}화`}
+                  </p>
+                  <CardTitle className="font-serif text-lg font-bold text-stone-900">
                     {novel.title}
                   </CardTitle>
                   {novel.authorName && (
-                    <p className="text-xs font-semibold text-indigo-700">
-                      ✍️ 지은이 · {novel.authorName}
+                    <p className="text-[13px] font-semibold text-[#1e3a5f]">
+                      지은이 · {novel.authorName}
                     </p>
                   )}
-                  <CardDescription className="line-clamp-3 text-xs leading-relaxed text-slate-600">
+                  <CardDescription className="line-clamp-3 text-sm leading-relaxed text-stone-600">
                     {novel.synopsis || "작품 소개글이 아직 없습니다."}
                   </CardDescription>
                 </div>
               </div>
             </CardHeader>
 
-            <CardContent className="pt-1 pb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <CardContent className="pt-1 pb-3 flex flex-wrap items-center justify-between gap-2 text-[13px] text-stone-500">
               <span>공유 주소</span>
-              <code className="rounded-lg bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700 truncate max-w-full">
+              <code className="rounded-lg bg-stone-100 px-2 py-0.5 text-[12px] text-stone-700 truncate max-w-full">
                 /read/{novel.slug}
               </code>
             </CardContent>
 
-            <CardFooter className="flex flex-wrap gap-2 bg-slate-50/80 border-t border-slate-100">
+            <CardFooter className="flex flex-wrap gap-2 bg-stone-50/70 border-t border-stone-200/80">
               <Link
                 href={`/novel/${novel.slug}/write`}
                 className={cn(
                   buttonVariants({ size: "sm" }),
-                  "min-h-9 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700"
+                  "min-h-9 rounded-xl bg-[#1e3a5f] text-white font-semibold hover:bg-[#162c49]"
                 )}
               >
                 <PenLine className="h-3.5 w-3.5" />
@@ -176,7 +169,7 @@ export function NovelBookshelfClient() {
                 href={`/read/${novel.slug}`}
                 className={cn(
                   buttonVariants({ variant: "ghost", size: "sm" }),
-                  "min-h-9 rounded-xl text-indigo-700 hover:bg-indigo-50"
+                  "min-h-9 rounded-xl text-[#1e3a5f] hover:bg-[#ebf0f5]"
                 )}
               >
                 <Eye className="h-3.5 w-3.5" />
@@ -187,18 +180,18 @@ export function NovelBookshelfClient() {
         );
       })}
 
-      <Card className="rounded-3xl border border-dashed border-slate-300 bg-white/70 ring-0 flex flex-col justify-center">
+      <Card className="rounded-2xl border border-dashed border-stone-300 bg-white ring-0 flex flex-col justify-center">
         <CardContent className="p-8 text-center space-y-3">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#ebf0f5] text-[#1e3a5f]">
             <Sparkles className="h-6 w-6" />
           </span>
           <div>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="font-serif text-base font-bold text-stone-900">
               {novels.length === 0
                 ? "첫 장편 소설을 만들어 보세요!"
                 : "새 장편 시리즈를 하나 더 시작해 볼까요?"}
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-500">
+            <p className="mt-1 text-[13px] leading-relaxed text-stone-600">
               작품을 만들면 나만의 공유 링크(`/read/...`)가 생기고, 회차별로
               차곡차곡 연재할 수 있습니다.
             </p>
@@ -208,7 +201,7 @@ export function NovelBookshelfClient() {
               href="/novel/new"
               className={cn(
                 buttonVariants({ size: "default" }),
-                "min-h-10 rounded-xl bg-indigo-600 text-white px-4 font-semibold"
+                "min-h-10 rounded-xl bg-[#1e3a5f] text-white px-4 font-semibold hover:bg-[#162c49]"
               )}
             >
               + 새 작품 만들기
