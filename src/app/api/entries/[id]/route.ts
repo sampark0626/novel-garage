@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { entries, images, novels } from "@/db/schema";
 import { getImageStore } from "@/lib/blobs";
+import { recordEpisodeSnapshot } from "@/lib/ip-proof";
 import { requireRole } from "@/lib/server-auth";
 
 export async function GET(
@@ -160,20 +161,34 @@ export async function PATCH(
       );
     }
 
-    if (updated.novelId !== null) {
+    const shouldRecordSnapshot =
+      updated.category === "novel" &&
+      updated.novelId !== null &&
+      (typeof body.title === "string" ||
+        typeof body.content === "string" ||
+        body.status === "published" ||
+        body.status === "draft");
+
+    const finalUpdated = shouldRecordSnapshot
+      ? await recordEpisodeSnapshot(updated)
+      : updated;
+
+    if (finalUpdated.novelId !== null) {
       await db
         .update(novels)
         .set({ updatedAt: new Date() })
-        .where(eq(novels.id, updated.novelId));
+        .where(eq(novels.id, finalUpdated.novelId));
     }
 
     const entryImages = await db
       .select()
       .from(images)
-      .where(eq(images.entryId, updated.id))
+      .where(eq(images.entryId, finalUpdated.id))
       .orderBy(asc(images.createdAt));
 
-    return NextResponse.json({ entry: { ...updated, images: entryImages } });
+    return NextResponse.json({
+      entry: { ...finalUpdated, images: entryImages },
+    });
   } catch (error) {
     console.error("PATCH /api/entries/[id] failed:", error);
     return NextResponse.json(

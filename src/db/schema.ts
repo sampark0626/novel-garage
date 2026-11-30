@@ -31,6 +31,7 @@ export const entries = pgTable("entries", {
   bookTitle: text("book_title"),
   bookAuthor: text("book_author"),
   coverBlobKey: text("cover_blob_key"),
+  contentHash: text("content_hash"),
   tags: text("tags")
     .array()
     .notNull()
@@ -51,9 +52,55 @@ export const images = pgTable("images", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const episodeRevisions = pgTable("episode_revisions", {
+  id: serial("id").primaryKey(),
+  entryId: integer("entry_id")
+    .notNull()
+    .references(() => entries.id, { onDelete: "cascade" }),
+  novelId: integer("novel_id")
+    .notNull()
+    .references(() => novels.id, { onDelete: "cascade" }),
+  episodeNumber: integer("episode_number"),
+  title: text("title").notNull(),
+  authorName: text("author_name"),
+  wordCount: integer("word_count").notNull().default(0),
+  status: text("status").notNull().default("draft"),
+  contentHash: text("content_hash").notNull(),
+  contentSnapshot: text("content_snapshot").notNull(),
+  recordedAt: timestamp("recorded_at").notNull().defaultNow(),
+});
+
+export const readerPledges = pgTable("reader_pledges", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull().unique(),
+  email: text("email"),
+  approvedName: text("approved_name"),
+  pledgeVersion: text("pledge_version").notNull().default("v1"),
+  agreedAt: timestamp("agreed_at").notNull().defaultNow(),
+});
+
+export const readLogs = pgTable("read_logs", {
+  id: serial("id").primaryKey(),
+  novelId: integer("novel_id")
+    .notNull()
+    .references(() => novels.id, { onDelete: "cascade" }),
+  entryId: integer("entry_id")
+    .notNull()
+    .references(() => entries.id, { onDelete: "cascade" }),
+  episodeNumber: integer("episode_number"),
+  userId: text("user_id").notNull(),
+  email: text("email"),
+  readerName: text("reader_name").notNull(),
+  viewedAt: timestamp("viewed_at").notNull().defaultNow(),
+});
+
 export type Novel = typeof novels.$inferSelect;
 export type NewNovel = typeof novels.$inferInsert;
 export type Entry = typeof entries.$inferSelect;
 export type NewEntry = typeof entries.$inferInsert;
 export type ImageRecord = typeof images.$inferSelect;
 export type NewImageRecord = typeof images.$inferInsert;
+export type EpisodeRevision = typeof episodeRevisions.$inferSelect;
+export type NewEpisodeRevision = typeof episodeRevisions.$inferInsert;
+export type ReaderPledge = typeof readerPledges.$inferSelect;
+export type ReadLog = typeof readLogs.$inferSelect;

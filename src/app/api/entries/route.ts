@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { entries, images, novels } from "@/db/schema";
 import { isValidCategory } from "@/lib/categories";
+import { recordEpisodeSnapshot } from "@/lib/ip-proof";
 import { requireRole } from "@/lib/server-auth";
 
 export async function GET(request: Request) {
@@ -187,6 +188,11 @@ export async function POST(request: Request) {
       })
       .returning();
 
+    const finalEntry =
+      created.category === "novel" && created.novelId !== null
+        ? await recordEpisodeSnapshot(created)
+        : created;
+
     if (novelId !== null) {
       await db
         .update(novels)
@@ -195,7 +201,7 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(
-      { entry: { ...created, images: [] } },
+      { entry: { ...finalEntry, images: [] } },
       { status: 201 }
     );
   } catch (error) {

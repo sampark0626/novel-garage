@@ -39,6 +39,7 @@ export interface EntryDTO {
   bookTitle: string | null;
   bookAuthor: string | null;
   coverBlobKey?: string | null;
+  contentHash?: string | null;
   tags: string[];
   status: "draft" | "published";
   createdAt: string;

@@ -101,6 +101,26 @@ export function MembersManager() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [pledges, setPledges] = useState<
+    Array<{
+      id: number;
+      approvedName: string | null;
+      email: string | null;
+      pledgeVersion: string;
+      agreedAt: string;
+    }>
+  >([]);
+  const [recentReadLogs, setRecentReadLogs] = useState<
+    Array<{
+      id: number;
+      novelTitle: string;
+      episodeNumber: number | null;
+      episodeTitle: string;
+      readerName: string;
+      viewedAt: string;
+    }>
+  >([]);
+
   const fetchMembersData = useCallback(async (): Promise<{
     users?: MemberRecord[];
     error?: string;
@@ -146,10 +166,29 @@ export function MembersManager() {
       }
       setLoading(false);
     });
+
+    if (!isLocalDev) {
+      void fetch("/api/ip/read-log?limit=20", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : { logs: [], pledges: [] }))
+        .then(
+          (ipData: {
+            logs?: typeof recentReadLogs;
+            pledges?: typeof pledges;
+          }) => {
+            if (!active) return;
+            if (Array.isArray(ipData.pledges)) setPledges(ipData.pledges);
+            if (Array.isArray(ipData.logs)) setRecentReadLogs(ipData.logs);
+          }
+        )
+        .catch(() => {
+          // Ignore IP log fetch failures
+        });
+    }
+
     return () => {
       active = false;
     };
-  }, [fetchMembersData]);
+  }, [fetchMembersData, isLocalDev]);
 
   function getConfirmedName(member: MemberRecord): string {
     return confirmedNames[member.id] ?? member.realName ?? "";
@@ -483,6 +522,81 @@ export function MembersManager() {
               <Badge className="bg-indigo-600 text-white">author</Badge>
             </div>
           ))}
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-2xl border border-stone-200 bg-white ring-0">
+        <CardHeader>
+          <CardTitle className="font-serif text-base font-bold flex items-center gap-2 text-stone-900">
+            <ShieldCheck className="h-4 w-4 text-[#1e3a5f]" />
+            <span>저작권 보호 서약 · 최근 독자 열람 이력</span>
+          </CardTitle>
+          <CardDescription className="text-[13px]">
+            무단 복제·캡처 금지 서약을 완료한 친구와 최근 열람 내역을 확인합니다.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="space-y-2">
+            <p className="text-[13px] font-semibold text-stone-700">
+              저작권 서약 완료 독자 ({pledges.length}명)
+            </p>
+            {pledges.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-stone-200 p-4 text-center text-[13px] text-stone-500">
+                아직 서약을 완료한 독자가 없습니다.
+              </p>
+            ) : (
+              <div className="divide-y divide-stone-100 rounded-xl border border-stone-200 bg-stone-50/50">
+                {pledges.map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-[13px]"
+                  >
+                    <span className="font-semibold text-stone-900">
+                      {p.approvedName ?? p.email ?? "독자"}{" "}
+                      {p.email && (
+                        <span className="font-normal text-stone-500">
+                          ({p.email})
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-stone-500 tabular-nums">
+                      서약 완료 · {new Date(p.agreedAt).toLocaleString("ko-KR")}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-[13px] font-semibold text-stone-700">
+              최근 회차 열람 로그 ({recentReadLogs.length}건)
+            </p>
+            {recentReadLogs.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-stone-200 p-4 text-center text-[13px] text-stone-500">
+                아직 열람 로그가 없습니다.
+              </p>
+            ) : (
+              <div className="divide-y divide-stone-100 rounded-xl border border-stone-200 bg-stone-50/50">
+                {recentReadLogs.map((log) => (
+                  <div
+                    key={log.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-[13px]"
+                  >
+                    <span className="text-stone-800">
+                      <strong className="text-stone-900">{log.readerName}</strong>{" "}
+                      · {log.novelTitle}{" "}
+                      {log.episodeNumber ? `${log.episodeNumber}화` : ""} (
+                      {log.episodeTitle})
+                    </span>
+                    <span className="text-stone-500 tabular-nums">
+                      {new Date(log.viewedAt).toLocaleString("ko-KR")}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </CardContent>
       </Card>
     </div>

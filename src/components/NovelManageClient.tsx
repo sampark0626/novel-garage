@@ -3,11 +3,13 @@
 import {
   ArrowLeft,
   CheckCircle2,
+  Download,
   Eye,
   EyeOff,
   Loader2,
   PenLine,
   Plus,
+  ShieldCheck,
   Sparkles,
   Trash2,
 } from "lucide-react";
@@ -62,6 +64,17 @@ export function NovelManageClient({ slug }: { slug: string }) {
   const [coverMessage, setCoverMessage] = useState<string | null>(null);
   const [coverError, setCoverError] = useState<string | null>(null);
 
+  const [readLogs, setReadLogs] = useState<
+    Array<{
+      id: number;
+      episodeNumber: number | null;
+      episodeTitle: string;
+      readerName: string;
+      email: string | null;
+      viewedAt: string;
+    }>
+  >([]);
+
   const loadNovel = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -105,6 +118,19 @@ export function NovelManageClient({ slug }: { slug: string }) {
         } else {
           setNovel(data.novel);
           setEpisodes(data.episodes ?? []);
+          void fetch(
+            `/api/ip/read-log?novelId=${data.novel.id}&limit=15`,
+            { cache: "no-store" }
+          )
+            .then((r) => (r.ok ? r.json() : { logs: [] }))
+            .then((logData: { logs?: typeof readLogs }) => {
+              if (active && Array.isArray(logData.logs)) {
+                setReadLogs(logData.logs);
+              }
+            })
+            .catch(() => {
+              // Ignore read log fetch errors
+            });
         }
         setLoading(false);
       })
@@ -740,6 +766,9 @@ export function NovelManageClient({ slug }: { slug: string }) {
                       <p className="text-xs text-stone-500 tabular-nums">
                         {ep.wordCount.toLocaleString()}자 ·{" "}
                         {new Date(ep.updatedAt).toLocaleDateString("ko-KR")}
+                        {ep.contentHash
+                          ? ` · 지문 ${ep.contentHash.slice(0, 10)}`
+                          : ""}
                       </p>
                     </div>
                   </div>
@@ -820,6 +849,66 @@ export function NovelManageClient({ slug }: { slug: string }) {
                 </div>
               );
             })
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-2xl border border-stone-200 bg-white ring-0">
+        <CardHeader className="pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="font-serif text-base font-bold flex items-center gap-2 text-stone-900">
+                <ShieldCheck className="h-4 w-4 text-[#1e3a5f]" />
+                <span>지적 재산권 보호 · 저작권 증빙 & 열람 기록</span>
+              </CardTitle>
+              <CardDescription className="text-[13px] mt-0.5">
+                회차를 저장·발행할 때마다 SHA-256 해시 지문과 서버 시각이 기록되며,
+                독자 화면에는 실명 워터마크·복사 방지·열람 로그가 자동 적용됩니다.
+              </CardDescription>
+            </div>
+            <a
+              href={`/api/ip/certificate?novelId=${novel.id}`}
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "shrink-0 rounded-xl bg-white font-semibold text-[#1e3a5f]"
+              )}
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>저작권 증빙 백업 (JSON)</span>
+            </a>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-2.5">
+          <p className="text-[13px] font-semibold text-stone-700">
+            최근 승인 독자 열람 이력
+          </p>
+          {readLogs.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-stone-200 p-4 text-center text-[13px] text-stone-500">
+              아직 승인된 친구의 회차 열람 기록이 없습니다.
+            </p>
+          ) : (
+            <div className="divide-y divide-stone-100 rounded-xl border border-stone-200 bg-stone-50/50">
+              {readLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-[13px]"
+                >
+                  <div className="min-w-0">
+                    <span className="font-bold text-stone-900">
+                      {log.readerName}
+                    </span>
+                    <span className="text-stone-500">
+                      {" "}
+                      · {log.episodeNumber ? `제 ${log.episodeNumber}화` : ""} (
+                      {log.episodeTitle})
+                    </span>
+                  </div>
+                  <span className="text-stone-500 tabular-nums shrink-0">
+                    {new Date(log.viewedAt).toLocaleString("ko-KR")}
+                  </span>
+                </div>
+              ))}
+            </div>
           )}
         </CardContent>
       </Card>

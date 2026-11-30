@@ -55,6 +55,18 @@ export function ReadEpisodeClient({
             setNovelAuthorName(data.novel.authorName ?? null);
             setEpisodeCoverUrl(getImageUrl(matched.coverBlobKey));
             setTotalEpisodes(published.length);
+
+            void fetch("/api/ip/read-log", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                novelId: data.novel.id,
+                entryId: matched.id,
+                episodeNumber: matched.episode ?? episodeNumber,
+              }),
+            }).catch(() => {
+              // Ignore silent read-log failure
+            });
             setEpisodeView({
               episode: matched.episode ?? 1,
               title: matched.title,

@@ -8,11 +8,12 @@ import {
   Library,
   MessageCircleHeart,
   Send,
+  ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -87,6 +88,24 @@ const PAPER_THEME_CLASS: Record<
   },
 };
 
+function maskEmail(email: string | null | undefined): string {
+  if (!email) return "";
+  const [local, domain] = email.split("@");
+  if (!local || !domain) return "";
+  const prefix = local.slice(0, Math.min(2, local.length));
+  return `${prefix}***@${domain}`;
+}
+
+function buildWatermarkSvgDataUrl(label: string, strokeColor: string): string {
+  const safe = label
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" viewBox="0 0 320 220"><g transform="rotate(-24 160 110)"><text x="20" y="115" fill="${strokeColor}" font-family="sans-serif" font-size="13" font-weight="600">${safe}</text></g></svg>`;
+  return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+}
+
 export function ReaderEpisodeView({
   slug,
   novelTitle,
@@ -102,9 +121,15 @@ export function ReaderEpisodeView({
   const [liked, setLiked] = useState(false);
   const [comments, setComments] = useState<DemoComment[]>([...episode.comments]);
   const [cheerMessage, setCheerMessage] = useState("");
+  const [todayLabel, setTodayLabel] = useState("");
+  const [protectNotice, setProtectNotice] = useState<string | null>(null);
+  const protectTimerRef = useRef<number | null>(null);
+
+  const isAuthorViewer = isLocalDev || Boolean(user?.roles.includes("author"));
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      setTodayLabel(new Date().toISOString().slice(0, 10));
       try {
         const raw = window.localStorage.getItem(PREFS_STORAGE_KEY);
         if (!raw) return;
@@ -129,6 +154,14 @@ export function ReaderEpisodeView({
   }, []);
 
   useEffect(() => {
+    return () => {
+      if (protectTimerRef.current !== null) {
+        window.clearTimeout(protectTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     function updateProgress() {
       const docHeight =
         document.documentElement.scrollHeight - window.innerHeight;
@@ -143,6 +176,56 @@ export function ReaderEpisodeView({
     window.addEventListener("scroll", updateProgress, { passive: true });
     return () => window.removeEventListener("scroll", updateProgress);
   }, []);
+
+  useEffect(() => {
+    if (isAuthorViewer) return;
+
+    function showBlockedNotice() {
+      setProtectNotice(
+        "저작권 보호를 위해 본문 복사·저장·인쇄가 제한되어 있습니다."
+      );
+      if (protectTimerRef.current !== null) {
+        window.clearTimeout(protectTimerRef.current);
+      }
+      protectTimerRef.current = window.setTimeout(() => {
+        setProtectNotice(null);
+        protectTimerRef.current = null;
+      }, 2600);
+    }
+
+    function onKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      const isEditable =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+      if (isEditable) return;
+
+      if ((e.ctrlKey || e.metaKey) && ["c", "x", "p", "s", "u"].includes(e.key.toLowerCase())) {
+        e.preventDefault();
+        showBlockedNotice();
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isAuthorViewer]);
+
+  function triggerProtectToast() {
+    if (isAuthorViewer) return;
+    setProtectNotice(
+      "저작권 보호를 위해 본문 복사·저장·인쇄가 제한되어 있습니다."
+    );
+    if (protectTimerRef.current !== null) {
+      window.clearTimeout(protectTimerRef.current);
+    }
+    protectTimerRef.current = window.setTimeout(() => {
+      setProtectNotice(null);
+      protectTimerRef.current = null;
+    }, 2600);
+  }
 
   function updatePrefs(patch: Partial<ReaderPrefs>) {
     setPrefs((prev) => {
@@ -167,6 +250,20 @@ export function ReaderEpisodeView({
     user?.fullName ??
     (isLocalDev ? "작가 (로컬 미리보기)" : "승인된 독자");
 
+  const watermarkStyle = useMemo(() => {
+    if (isAuthorViewer || !todayLabel) return undefined;
+    const masked = maskEmail(user?.email);
+    const label = [verifiedName, masked, todayLabel].filter(Boolean).join(" · ");
+    const color =
+      prefs.paperTheme === "dark"
+        ? "rgba(241, 245, 249, 0.065)"
+        : "rgba(30, 58, 95, 0.055)";
+    return {
+      backgroundImage: buildWatermarkSvgDataUrl(label, color),
+      backgroundRepeat: "repeat",
+    };
+  }, [isAuthorViewer, prefs.paperTheme, todayLabel, user?.email, verifiedName]);
+
   function handleAddComment(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const trimmedMsg = cheerMessage.trim();
@@ -185,7 +282,7 @@ export function ReaderEpisodeView({
     <div className="space-y-6 sm:space-y-7">
       <div
         aria-hidden="true"
-        className="fixed top-0 left-0 right-0 z-40 h-[3px] bg-stone-200/70"
+        className="fixed top-0 left-0 right-0 z-40 h-[3px] bg-stone-200/70 print-hide-protected"
       >
         <div
           className="h-full bg-[#1e3a5f] transition-[width] duration-150"
@@ -193,7 +290,17 @@ export function ReaderEpisodeView({
         />
       </div>
 
-      <div className="space-y-3">
+      {protectNotice && (
+        <div
+          role="status"
+          className="fixed bottom-16 md:bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full bg-stone-900 px-4 py-2 text-[13px] font-medium text-white shadow-lg print-hide-protected"
+        >
+          <ShieldAlert className="h-4 w-4 text-amber-300 shrink-0" />
+          <span>{protectNotice}</span>
+        </div>
+      )}
+
+      <div className="space-y-3 print-hide-protected">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 min-w-0 text-[13px] font-semibold">
             <Link
@@ -340,70 +447,126 @@ export function ReaderEpisodeView({
       </div>
 
       <article
+        onCopy={(e) => {
+          if (!isAuthorViewer) {
+            e.preventDefault();
+            triggerProtectToast();
+          }
+        }}
+        onCut={(e) => {
+          if (!isAuthorViewer) {
+            e.preventDefault();
+            triggerProtectToast();
+          }
+        }}
+        onContextMenu={(e) => {
+          if (!isAuthorViewer) {
+            e.preventDefault();
+            triggerProtectToast();
+          }
+        }}
+        onDragStart={(e) => {
+          if (!isAuthorViewer) {
+            e.preventDefault();
+          }
+        }}
         className={cn(
-          "-mx-4 rounded-none border-y px-5 py-7 sm:mx-0 sm:rounded-2xl sm:border sm:p-10 space-y-6 transition-colors",
+          "relative overflow-hidden -mx-4 rounded-none border-y px-5 py-7 sm:mx-0 sm:rounded-2xl sm:border sm:p-10 space-y-6 transition-colors",
           theme.card,
-          prefs.fontFamily === "serif" ? "font-serif" : "font-sans"
+          prefs.fontFamily === "serif" ? "font-serif" : "font-sans",
+          !isAuthorViewer && "protected-prose print-hide-protected"
         )}
       >
-        <header className={cn("space-y-2 border-b pb-5", theme.meta)}>
-          <div className="flex flex-wrap items-center justify-between gap-2 font-sans tabular-nums">
-            <span className="text-[13px] font-bold text-[#1e3a5f]">
-              제 {episode.episode}화
-              {authorName ? ` · 지은이 ${authorName}` : ""}
-            </span>
-            <span className="text-[13px]">
-              {episode.publishedAt} · {episode.wordCount.toLocaleString()}자
-            </span>
-          </div>
-          <h1
-            className={cn(
-              "text-2xl sm:text-3xl font-bold tracking-tight leading-snug",
-              theme.title
-            )}
-          >
-            {episode.title}
-          </h1>
-        </header>
-
-        {coverUrl && (
-          <figure>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={coverUrl}
-              alt={`${episode.title} 회차 표지`}
-              className="w-full aspect-video rounded-xl object-cover border border-stone-200/80"
-            />
-          </figure>
+        {watermarkStyle && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute inset-0 z-10"
+            style={watermarkStyle}
+          />
         )}
 
-        <div
-          className={cn(
-            "prose-novel space-y-6",
-            FONT_SIZE_CLASS[prefs.fontSize],
-            LINE_HEIGHT_CLASS[prefs.lineHeight],
-            theme.body
+        <div className="relative z-20 space-y-6">
+          <header className={cn("space-y-2 border-b pb-5", theme.meta)}>
+            <div className="flex flex-wrap items-center justify-between gap-2 font-sans tabular-nums">
+              <span className="text-[13px] font-bold text-[#1e3a5f]">
+                제 {episode.episode}화
+                {authorName ? ` · 지은이 ${authorName}` : ""}
+              </span>
+              <span className="text-[13px]">
+                {episode.publishedAt} · {episode.wordCount.toLocaleString()}자
+              </span>
+            </div>
+            <h1
+              className={cn(
+                "text-2xl sm:text-3xl font-bold tracking-tight leading-snug",
+                theme.title
+              )}
+            >
+              {episode.title}
+            </h1>
+          </header>
+
+          {coverUrl && (
+            <figure>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={coverUrl}
+                alt={`${episode.title} 회차 표지`}
+                draggable={isAuthorViewer}
+                className="w-full aspect-video rounded-xl object-cover border border-stone-200/80"
+              />
+            </figure>
           )}
-        >
-          {episode.paragraphs.map((para, idx) =>
-            para === "***" ? (
-              <p
-                key={idx}
-                className={cn(
-                  "py-2 text-center text-sm tracking-[0.5em]",
-                  theme.divider
-                )}
-              >
-                ✦ ✦ ✦
-              </p>
-            ) : (
-              <p key={idx}>{para}</p>
-            )
-          )}
+
+          <div
+            className={cn(
+              "prose-novel space-y-6",
+              FONT_SIZE_CLASS[prefs.fontSize],
+              LINE_HEIGHT_CLASS[prefs.lineHeight],
+              theme.body
+            )}
+          >
+            {episode.paragraphs.map((para, idx) =>
+              para === "***" ? (
+                <p
+                  key={idx}
+                  className={cn(
+                    "py-2 text-center text-sm tracking-[0.5em]",
+                    theme.divider
+                  )}
+                >
+                  ✦ ✦ ✦
+                </p>
+              ) : (
+                <p key={idx}>{para}</p>
+              )
+            )}
+          </div>
+
+          <footer
+            className={cn(
+              "border-t pt-4 font-sans text-[13px]",
+              theme.meta
+            )}
+          >
+            © {todayLabel.slice(0, 4) || "2026"}{" "}
+            {authorName || "준선이의 소설 집필실"}. 본 작품과 표지의 저작권은 지은이에게 있으며 무단 복제·캡처 공유·AI 학습을 금합니다.
+          </footer>
         </div>
       </article>
 
-      <section className="rounded-2xl border border-stone-200 bg-white p-5 space-y-2">
+      {!isAuthorViewer && (
+        <div className="print-only-copyright">
+          <p className="font-bold">
+            저작권 보호 안내 — {novelTitle} (제 {episode.episode}화)
+          </p>
+          <p>
+            본 소설의 본문과 일러스트는 저작권법의 보호를 받으며 인쇄·PDF 저장 및 무단 복제가 제한되어 있습니다.
+          </p>
+        </div>
+      )}
+
+      <section className="rounded-2xl border border-stone-200 bg-white p-5 space-y-2 print-hide-protected">
         <h2 className="text-sm font-bold text-[#1e3a5f]">
           {authorName ? `${authorName} 작가의 말` : "작가의 말"}
         </h2>
@@ -412,7 +575,7 @@ export function ReaderEpisodeView({
         </p>
       </section>
 
-      <div className="hidden md:flex flex-wrap items-center justify-between gap-3">
+      <div className="hidden md:flex flex-wrap items-center justify-between gap-3 print-hide-protected">
         {prevEp ? (
           <Link
             href={`/read/${slug}/${prevEp}`}
@@ -469,7 +632,7 @@ export function ReaderEpisodeView({
         )}
       </div>
 
-      <section className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6 space-y-5">
+      <section className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6 space-y-5 print-hide-protected">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-stone-200 pb-4">
           <div>
             <h2 className="text-base font-bold text-stone-900 flex items-center gap-2">
@@ -541,7 +704,7 @@ export function ReaderEpisodeView({
 
       <nav
         aria-label="모바일 회차 이동"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-stone-200 bg-white/95 backdrop-blur px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-stone-200 bg-white/95 backdrop-blur px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] print-hide-protected"
       >
         <div className="grid grid-cols-4 gap-1.5 max-w-md mx-auto">
           {prevEp ? (
