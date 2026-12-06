@@ -157,7 +157,7 @@ function MatchDrill({
       {allDone && (
         <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3.5 flex items-center gap-2.5 text-[14px] font-semibold text-emerald-900">
           <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-emerald-700" />
-          <span>격리 프로토콜 완료 — 이제 4단계 봉인 심사로 이동하세요</span>
+          <span>격리 프로토콜 완료 · 이제 3단계 사라진 사람들 구조로 이동하세요</span>
         </div>
       )}
     </div>
@@ -259,7 +259,7 @@ function SortDrill({
       ) : (
         <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3.5 flex items-center gap-2.5 text-[14px] font-semibold text-emerald-900">
           <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-emerald-700" />
-          <span>모든 사료 분류 완료 — 4단계 봉인 심사를 진행하세요</span>
+          <span>격리 프로토콜 완료 · 이제 3단계 사라진 사람들 구조로 이동하세요</span>
         </div>
       )}
 
@@ -429,7 +429,7 @@ function OrderDrill({
       ) : (
         <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3.5 flex items-center gap-2.5 text-[14px] font-semibold text-emerald-900">
           <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-emerald-700" />
-          <span>시간 순서 복원 완료 — 4단계 봉인 심사로 이동하세요</span>
+          <span>격리 프로토콜 완료 · 이제 3단계 사라진 사람들 구조로 이동하세요</span>
         </div>
       )}
     </div>

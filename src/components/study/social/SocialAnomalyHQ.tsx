@@ -266,6 +266,27 @@ export function SocialAnomalyHQ() {
     (progress.masteredQuestionIds.length / ALL_QUESTIONS.length) * 100
   );
 
+  const allSevenSealed =
+    progress.sealedCases.length === SOCIAL_CASE_FILES.length;
+
+  const firstUnsealedCase =
+    SOCIAL_CASE_FILES.find((c) => !progress.sealedCases.includes(c.id)) ?? null;
+
+  const nextUnsealedAfterSelected = selectedCase
+    ? SOCIAL_CASE_FILES.find(
+        (c) =>
+          c.id !== selectedCase.id && !progress.sealedCases.includes(c.id)
+      ) ?? null
+    : firstUnsealedCase;
+
+  function openCase(caseId: string) {
+    setActiveTab("cases");
+    setSelectedCaseId(caseId);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
   return (
     <div className="space-y-7">
       <section className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-7 space-y-5">
@@ -323,25 +344,73 @@ export function SocialAnomalyHQ() {
           <p className="text-[13px] text-stone-600">
             유적지를 다시 출동할 때마다 퀴즈 문제와 실종자가 새롭게 바뀌며 핵심 개념 아이템 21종을 모을 수 있습니다
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              if (
-                window.confirm(
-                  "연구 점수, 아이템, 다회차 해독 기록을 모두 초기화할까요?"
-                )
-              ) {
-                resetProgress();
-                setSelectedCaseId(null);
-              }
-            }}
-            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-stone-500 hover:text-[#9b2c2c] transition-colors"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>기록 초기화</span>
-          </button>
+          <div className="flex items-center gap-3">
+            {firstUnsealedCase && !selectedCase && (
+              <button
+                type="button"
+                onClick={() => openCase(firstUnsealedCase.id)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1e3a5f] px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-[#162c49] transition-colors"
+              >
+                <span>다음 출동 추천: {firstUnsealedCase.code}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (
+                  window.confirm(
+                    "연구 점수, 아이템, 다회차 해독 기록을 모두 초기화할까요?"
+                  )
+                ) {
+                  resetProgress();
+                  setSelectedCaseId(null);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-stone-500 hover:text-[#9b2c2c] transition-colors"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>기록 초기화</span>
+            </button>
+          </div>
         </div>
       </section>
+
+      {allSevenSealed && !selectedCase && (
+        <section
+          aria-label="전체 유적지 봉인 명예 수료증"
+          className="rounded-2xl border-2 border-emerald-500 bg-emerald-50/70 p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4"
+        >
+          <div className="space-y-1">
+            <p className="inline-flex items-center gap-1.5 text-[13px] font-bold text-emerald-900">
+              <Stamp className="h-4 w-4" />
+              <span>한국사 이상현상 연구원 · 조선~대한제국 분소 명예 수료증</span>
+            </p>
+            <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900">
+              7개 사적 유적지 전원 봉인 및 {progress.collectedItemIds.length}종 핵심 개념 장비 수집 완료
+            </h2>
+            <p className="text-[14px] text-stone-700 tabular-nums">
+              지금까지 {progress.rescuedPeopleTotal}명의 실종자를 구조했고, 전체 105문항 중 {progress.masteredQuestionIds.length}문항을 해독했습니다. 남은 미해독 개념에 재출동하거나 연표·실전 모의고사로 100점을 다져 보세요
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab("timeline")}
+              className="rounded-xl border border-emerald-400 bg-white px-4 py-2 text-[13px] font-semibold text-emerald-900 hover:bg-emerald-100/60 transition-colors"
+            >
+              연표 복원실 도전
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("mock")}
+              className="rounded-xl bg-[#1e3a5f] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#162c49] transition-colors"
+            >
+              실전 모의고사 20문항
+            </button>
+          </div>
+        </section>
+      )}
 
       {selectedCase && activeTab === "cases" ? (
         <CaseMissionView
@@ -351,7 +420,18 @@ export function SocialAnomalyHQ() {
           stepProgress={
             progress.caseSteps[selectedCase.id] ?? DEFAULT_CASE_STEP
           }
+          nextUnsealedCase={
+            nextUnsealedAfterSelected
+              ? {
+                  id: nextUnsealedAfterSelected.id,
+                  code: nextUnsealedAfterSelected.code,
+                  title: nextUnsealedAfterSelected.title,
+                  siteName: nextUnsealedAfterSelected.siteName,
+                }
+              : null
+          }
           onBack={() => setSelectedCaseId(null)}
+          onSelectCase={openCase}
           onReadGuidelines={() => handleReadGuidelines(selectedCase.id)}
           onDrillComplete={() => handleDrillComplete(selectedCase.id)}
           onUnlockFixedItem={handleUnlockFixedItem}

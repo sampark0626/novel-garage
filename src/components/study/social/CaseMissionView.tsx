@@ -35,11 +35,20 @@ import { cn } from "@/lib/utils";
 
 type ExpeditionStage = "entry" | "entity" | "rescue" | "complete";
 
+interface NextCaseSummary {
+  id: string;
+  code: string;
+  title: string;
+  siteName: string;
+}
+
 interface CaseMissionViewProps {
   caseFile: SocialCaseFile;
   progress: SocialStudyProgress;
   stepProgress: CaseStepProgress;
+  nextUnsealedCase: NextCaseSummary | null;
   onBack: () => void;
+  onSelectCase: (caseId: string) => void;
   onReadGuidelines: () => void;
   onDrillComplete: () => void;
   onUnlockFixedItem: (itemId: string) => void;
@@ -181,7 +190,9 @@ export function CaseMissionView({
   caseFile,
   progress,
   stepProgress,
+  nextUnsealedCase,
   onBack,
+  onSelectCase,
   onReadGuidelines,
   onDrillComplete,
   onUnlockFixedItem,
@@ -205,7 +216,9 @@ export function CaseMissionView({
   );
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [entityItemActivated, setEntityItemActivated] = useState(false);
-  const [drillSkippedOnReplay, setDrillSkippedOnReplay] = useState(false);
+  const [replayDrillOpen, setReplayDrillOpen] = useState(
+    () => !stepProgress.drillCleared
+  );
 
   const [entryItem, entityItem, rescueItem] = caseFile.fixedItems;
 
@@ -213,6 +226,13 @@ export function CaseMissionView({
     progress.masteredQuestionIds.includes(q.id)
   ).length;
   const isSealed = progress.sealedCases.includes(caseFile.id);
+  const answeredCount = Object.keys(answers).length;
+
+  function scrollTopSmooth() {
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
 
   function handleOptionSelect(q: CaseQuestion, optionIdx: number) {
     if (answers[q.id] !== undefined) return;
@@ -225,7 +245,7 @@ export function CaseMissionView({
   const entityQuizzesDone = bundle.entity.every(
     (q) => answers[q.id] !== undefined
   );
-  const drillDone = stepProgress.drillCleared || drillSkippedOnReplay;
+  const drillDone = stepProgress.drillCleared;
   const entityReadyToAdvance = entityQuizzesDone && drillDone;
   const rescueDone = bundle.rescue.every((q) => answers[q.id] !== undefined);
 
@@ -242,17 +262,20 @@ export function CaseMissionView({
     onUnlockFixedItem(entryItem.id);
     if (!stepProgress.guidelinesRead) onReadGuidelines();
     setStage("entity");
+    scrollTopSmooth();
   }
 
   function handleProceedToRescue() {
     onUnlockFixedItem(entityItem.id);
     setStage("rescue");
+    scrollTopSmooth();
   }
 
   function handleFinishRun() {
     onUnlockFixedItem(rescueItem.id);
     onCompleteExpedition(runScore, bundle.allSix.length, rescuedThisRun);
     setStage("complete");
+    scrollTopSmooth();
   }
 
   function handleReplayWithFreshQuizzes() {
@@ -262,8 +285,9 @@ export function CaseMissionView({
     setBundle(selectExpeditionQuizzes(caseFile.questions, progress, nextSeed));
     setAnswers({});
     setEntityItemActivated(false);
-    setDrillSkippedOnReplay(false);
+    setReplayDrillOpen(false);
     setStage("entry");
+    scrollTopSmooth();
   }
 
   const stageTabs: Array<{
@@ -327,6 +351,10 @@ export function CaseMissionView({
           <div className="flex flex-col items-start sm:items-end gap-2 tabular-nums">
             <p className="text-[14px] font-bold text-[#1e3a5f]">
               유적지 개념 해독 {caseMasteredCount} / {caseFile.questions.length}문항
+            </p>
+            <p className="text-[13px] font-semibold text-stone-600">
+              이번 출동: {answeredCount} / {bundle.allSix.length}문항 · 정답{" "}
+              {runScore} (봉인 기준 5문항 이상)
             </p>
             <button
               type="button"
@@ -575,21 +603,26 @@ export function CaseMissionView({
               <span className="text-[13px] font-bold text-[#1e3a5f]">
                 발원지 봉인 프로토콜 · 인터랙티브 개념 훈련
               </span>
-              {stepProgress.drillCleared && !drillSkippedOnReplay && (
+              {stepProgress.drillCleared && (
                 <button
                   type="button"
-                  onClick={() => setDrillSkippedOnReplay(true)}
-                  className="text-[13px] font-semibold text-stone-500 hover:text-[#1e3a5f]"
+                  onClick={() => setReplayDrillOpen((v) => !v)}
+                  className="text-[13px] font-semibold text-[#1e3a5f] hover:underline"
                 >
-                  이전 출동 완료됨 · 이번 회차는 건너뛰기 →
+                  {replayDrillOpen
+                    ? "이전 완료 확인 · 접고 바로 넘어가기"
+                    : "미니게임 다시 훈련하기"}
                 </button>
               )}
             </div>
 
-            {drillSkippedOnReplay ? (
-              <p className="text-[14px] text-emerald-800 font-semibold py-2">
-                이전 출동에서 완수한 격리 프로토콜을 확인하고 통과합니다
-              </p>
+            {stepProgress.drillCleared && !replayDrillOpen ? (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 flex items-center gap-2.5 text-[14px] font-semibold text-emerald-900">
+                <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-emerald-700" />
+                <span>
+                  이전 출동에서 완수한 격리 프로토콜입니다. 개체 대결 2문항을 풀면 바로 실종자 구조로 이동할 수 있습니다
+                </span>
+              </div>
             ) : (
               <CaseDrillRunner
                 drill={caseFile.drill}
@@ -698,9 +731,13 @@ export function CaseMissionView({
               </p>
             </div>
 
-            {runScore >= 5 && (
+            {runScore >= 5 ? (
               <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-[14px] font-bold text-emerald-900">
                 [{caseFile.sealName}] 발급 완료
+              </div>
+            ) : (
+              <div className="rounded-xl border border-[#9b2c2c]/30 bg-[#fdf3f3] px-4 py-3 text-[13px] font-semibold text-[#9b2c2c]">
+                봉인 기준(5/6문항)까지 {5 - runScore}문항 남음 · 틀린 문제는 재격리 오답실에 보관됨
               </div>
             )}
           </div>
@@ -746,24 +783,58 @@ export function CaseMissionView({
           </div>
 
           <div className="pt-2 border-t border-stone-100 flex flex-wrap items-center justify-between gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onBack}
-              className="h-11 rounded-xl bg-white px-5 font-semibold"
-            >
-              연구원 본부로 돌아가기
-            </Button>
-            <Button
-              type="button"
-              onClick={handleReplayWithFreshQuizzes}
-              className="h-11 rounded-xl bg-[#1e3a5f] text-white px-6 font-semibold hover:bg-[#162c49]"
-            >
-              <RefreshCw className="h-4 w-4" />
-              <span>
-                새로운 퀴즈로 재출동 (제 {runNumber + 1}차 탐사)
-              </span>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  onBack();
+                  scrollTopSmooth();
+                }}
+                className="h-11 rounded-xl bg-white px-4 font-semibold"
+              >
+                연구원 본부로 돌아가기
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleReplayWithFreshQuizzes}
+                className="h-11 rounded-xl bg-white px-4 font-semibold text-[#1e3a5f] border-[#1e3a5f]/40 hover:bg-[#f5f8fb]"
+              >
+                <RefreshCw className="h-4 w-4" />
+                <span>
+                  새로운 퀴즈로 재출동 (제 {runNumber + 1}차)
+                </span>
+              </Button>
+            </div>
+
+            {nextUnsealedCase ? (
+              <Button
+                type="button"
+                onClick={() => {
+                  onSelectCase(nextUnsealedCase.id);
+                  scrollTopSmooth();
+                }}
+                className="h-11 rounded-xl bg-[#1e3a5f] text-white px-6 font-semibold hover:bg-[#162c49]"
+              >
+                <span>
+                  다음 유적지 출동: {nextUnsealedCase.code}
+                </span>
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={() => {
+                  onBack();
+                  scrollTopSmooth();
+                }}
+                className="h-11 rounded-xl bg-emerald-800 text-white px-6 font-semibold hover:bg-emerald-900"
+              >
+                <Stamp className="h-4 w-4" />
+                <span>7개 유적지 전원 봉인 완료! 본부 수료증 확인</span>
+              </Button>
+            )}
           </div>
         </section>
       )}

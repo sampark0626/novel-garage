@@ -22,8 +22,21 @@ import {
   TIMELINE_EVENTS,
   type CaseQuestion,
 } from "@/lib/study/social-grade5-data";
+import { shuffleQuestionOptions } from "@/lib/study/social-rotation";
 import type { MockExamRecord } from "@/lib/study/use-social-progress";
 import { cn } from "@/lib/utils";
+
+function shuffleTimelineList(seed: number) {
+  return [...TIMELINE_EVENTS].sort((a, b) => {
+    const scoreA =
+      a.id.split("").reduce((acc, ch, i) => acc + ch.charCodeAt(0) * (i + seed), 0) %
+      127;
+    const scoreB =
+      b.id.split("").reduce((acc, ch, i) => acc + ch.charCodeAt(0) * (i + seed), 0) %
+      127;
+    return scoreA - scoreB;
+  });
+}
 
 /* 1. 연표 복원실 */
 export function TimelineRestoreView({
@@ -33,11 +46,8 @@ export function TimelineRestoreView({
   bestScore: number;
   onScoreUpdate: (score: number) => void;
 }) {
-  const [quizEvents, setQuizEvents] = useState(() =>
-    [...TIMELINE_EVENTS]
-      .slice()
-      .sort((a, b) => (a.title > b.title ? 1 : -1))
-  );
+  const [shuffleSeed, setShuffleSeed] = useState(1);
+  const [quizEvents, setQuizEvents] = useState(() => shuffleTimelineList(1));
   const [pickedOrder, setPickedOrder] = useState<string[]>([]);
   const [mistakeMsg, setMistakeMsg] = useState<string | null>(null);
   const [mistakesCount, setMistakesCount] = useState(0);
@@ -65,10 +75,12 @@ export function TimelineRestoreView({
   }
 
   function handleReset() {
+    const nextSeed = shuffleSeed + 5;
+    setShuffleSeed(nextSeed);
     setPickedOrder([]);
     setMistakeMsg(null);
     setMistakesCount(0);
-    setQuizEvents((prev) => [...prev].reverse());
+    setQuizEvents(shuffleTimelineList(nextSeed));
   }
 
   return (
@@ -126,29 +138,36 @@ export function TimelineRestoreView({
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2">
-          <div className="space-y-2.5">
-            <h3 className="text-[14px] font-bold text-stone-800">
-              복원 대기 사건 카드
-            </h3>
-            {quizEvents
-              .filter((ev) => !pickedOrder.includes(ev.id))
-              .map((ev) => (
-                <button
-                  key={ev.id}
-                  type="button"
-                  onClick={() => handlePick(ev.id)}
-                  className="w-full text-left rounded-xl border border-stone-200 bg-white px-4 py-3 hover:border-[#1e3a5f] hover:bg-[#f5f8fb] transition-colors duration-150"
-                >
-                  <p className="text-[15px] font-bold text-stone-900">
-                    {ev.title}
-                  </p>
-                  <p className="text-[13px] text-stone-600 mt-0.5">
-                    {ev.detail}
-                  </p>
-                </button>
-              ))}
-          </div>
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-5 pt-2",
+            completed ? "lg:grid-cols-1" : "lg:grid-cols-2"
+          )}
+        >
+          {!completed && (
+            <div className="space-y-2.5">
+              <h3 className="text-[14px] font-bold text-stone-800">
+                복원 대기 사건 카드 ({TIMELINE_EVENTS.length - pickedOrder.length}개 남음)
+              </h3>
+              {quizEvents
+                .filter((ev) => !pickedOrder.includes(ev.id))
+                .map((ev) => (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    onClick={() => handlePick(ev.id)}
+                    className="w-full text-left rounded-xl border border-stone-200 bg-white px-4 py-3 hover:border-[#1e3a5f] hover:bg-[#f5f8fb] transition-colors duration-150"
+                  >
+                    <p className="text-[15px] font-bold text-stone-900">
+                      {ev.title}
+                    </p>
+                    <p className="text-[13px] text-stone-600 mt-0.5">
+                      {ev.detail}
+                    </p>
+                  </button>
+                ))}
+            </div>
+          )}
 
           <div className="rounded-xl border border-stone-200 bg-[#f7f7f5] p-4 space-y-2.5">
             <h3 className="text-[14px] font-bold text-stone-800">
@@ -159,7 +178,14 @@ export function TimelineRestoreView({
                 왼쪽에서 가장 먼저 일어난 사건(1443년)을 눌러 시작하세요
               </p>
             ) : (
-              <ol className="space-y-2">
+              <ol
+                className={cn(
+                  "gap-2",
+                  completed
+                    ? "grid grid-cols-1 md:grid-cols-2"
+                    : "flex flex-col"
+                )}
+              >
                 {pickedOrder.map((id) => {
                   const ev = TIMELINE_EVENTS.find((t) => t.id === id);
                   if (!ev) return null;
@@ -200,7 +226,9 @@ function pickMockQuestions(seed: number): CaseQuestion[] {
     return { q, hash };
   });
   scored.sort((a, b) => (a.hash % 193) - (b.hash % 193));
-  return scored.slice(0, 20).map((item) => item.q);
+  return scored
+    .slice(0, 20)
+    .map((item, idx) => shuffleQuestionOptions(item.q, seed * 13 + idx * 7));
 }
 
 export function MockExamView({
@@ -349,17 +377,20 @@ export function MockExamView({
                   })}
                 </div>
                 {submitted && (
-                  <p
+                  <div
                     className={cn(
-                      "rounded-lg px-3.5 py-2.5 text-[13px] font-medium",
+                      "rounded-lg px-3.5 py-2.5 text-[13px] font-medium space-y-1",
                       isCorrect
                         ? "bg-emerald-50 text-emerald-900"
                         : "bg-[#fdf3f3] text-[#9b2c2c]"
                     )}
                   >
-                    {isCorrect ? "[정답] " : "[오답 · 재격리 보관함 추가] "}
-                    {q.teachingPoint} — {q.explanation}
-                  </p>
+                    <p className="font-bold">
+                      {isCorrect ? "[정답] " : "[오답 · 재격리 오답실 등록] "}
+                      {q.teachingPoint}
+                    </p>
+                    <p>{q.explanation}</p>
+                  </div>
                 )}
               </article>
             );
@@ -639,7 +670,10 @@ export function WrongAnswerQuarantineView({
   onClearWrong: (questionId: string) => void;
 }) {
   const wrongQuestions = useMemo(
-    () => ALL_QUESTIONS.filter((q) => wrongIds.includes(q.id)),
+    () =>
+      ALL_QUESTIONS.filter((q) => wrongIds.includes(q.id)).map((q, idx) =>
+        shuffleQuestionOptions(q, 73 + idx * 11)
+      ),
     [wrongIds]
   );
   const [attemptAnswers, setAttemptAnswers] = useState<Record<string, number>>(
@@ -648,11 +682,15 @@ export function WrongAnswerQuarantineView({
   const [feedback, setFeedback] = useState<
     Record<string, { ok: boolean; text: string }>
   >({});
+  const [lastClearedMsg, setLastClearedMsg] = useState<string | null>(null);
 
   function handleRetrySubmit(q: CaseQuestion) {
     const picked = attemptAnswers[q.id];
     if (picked === undefined) return;
     if (picked === q.correctIndex) {
+      setLastClearedMsg(
+        `재격리 완료 [${q.conceptTitle}]: ${q.teachingPoint}`
+      );
       setFeedback((prev) => ({
         ...prev,
         [q.id]: {
@@ -682,7 +720,7 @@ export function WrongAnswerQuarantineView({
               재격리 오답실
             </h2>
             <p className="text-[14px] text-stone-600">
-              봉인 심사나 모의고사에서 틀렸던 문제만 모아 다시 격리합니다. 정답을 맞히면 즉시 해제됩니다
+              유적지 탐사나 실전 모의고사에서 틀렸던 문제만 모아 다시 격리합니다. 정답을 맞히면 즉시 해제됩니다
             </p>
           </div>
         </div>
@@ -691,6 +729,13 @@ export function WrongAnswerQuarantineView({
         </span>
       </div>
 
+      {lastClearedMsg && (
+        <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 flex items-center gap-2 text-[14px] font-semibold text-emerald-900">
+          <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-emerald-700" />
+          <span>{lastClearedMsg}</span>
+        </div>
+      )}
+
       {wrongQuestions.length === 0 ? (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-8 text-center space-y-2">
           <Sparkles className="h-6 w-6 text-emerald-700 mx-auto" />
@@ -698,7 +743,7 @@ export function WrongAnswerQuarantineView({
             격리 대기 중인 오답이 없습니다
           </p>
           <p className="text-[14px] text-stone-600">
-            사건 봉인 심사나 실전 모의고사에 도전하면 헷갈린 문제가 이곳에 자동 보관됩니다
+            유적지 탐사나 실전 모의고사에 도전하면 헷갈린 문제가 이곳에 자동 보관됩니다
           </p>
         </div>
       ) : (
