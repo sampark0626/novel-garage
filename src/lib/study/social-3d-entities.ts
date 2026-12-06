@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { createContactShadowTexture } from "@/lib/study/social-3d-shaders";
 import type { EnvPropSpec, NodeKind } from "@/lib/study/social-3d-worlds";
 
 export type CharacterAnimState =
@@ -58,6 +60,19 @@ export function buildArticulatedCharacter(opts: {
   } = opts;
 
   const group = new THREE.Group();
+  const shadowTex = createContactShadowTexture();
+  const contactShadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.6, 16),
+    new THREE.MeshBasicMaterial({
+      map: shadowTex,
+      transparent: true,
+      depthWrite: false,
+    })
+  );
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.y = 0.03;
+  group.add(contactShadow);
+
   const pelvis = new THREE.Group();
   pelvis.position.y = 0.72;
   group.add(pelvis);
@@ -87,8 +102,11 @@ export function buildArticulatedCharacter(opts: {
     roughness: 0.72,
   });
 
-  // Hip block
-  const hipMesh = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.2, 0.36), pantsMat);
+  // Beveled Hip & Torso (RoundedBoxGeometry for smooth RPG character silhouette)
+  const hipMesh = new THREE.Mesh(
+    new RoundedBoxGeometry(0.64, 0.2, 0.36, 2, 0.05),
+    pantsMat
+  );
   hipMesh.castShadow = true;
   pelvis.add(hipMesh);
 
@@ -97,13 +115,19 @@ export function buildArticulatedCharacter(opts: {
   torso.position.y = 0.1;
   pelvis.add(torso);
 
-  const jacket = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.76, 0.42), coatMat);
+  const jacket = new THREE.Mesh(
+    new RoundedBoxGeometry(0.74, 0.76, 0.42, 2, 0.07),
+    coatMat
+  );
   jacket.position.y = 0.38;
   jacket.castShadow = true;
   torso.add(jacket);
 
   // Coat skirt/lapel & Scarf
-  const scarf = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.16, 0.48), accentMat);
+  const scarf = new THREE.Mesh(
+    new RoundedBoxGeometry(0.6, 0.16, 0.48, 2, 0.04),
+    accentMat
+  );
   scarf.position.y = 0.72;
   torso.add(scarf);
 
@@ -120,7 +144,7 @@ export function buildArticulatedCharacter(opts: {
 
   if (role === "hero") {
     const backpack = new THREE.Mesh(
-      new THREE.BoxGeometry(0.56, 0.58, 0.26),
+      new RoundedBoxGeometry(0.56, 0.58, 0.26, 2, 0.06),
       new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.72 })
     );
     backpack.position.set(0, 0.4, -0.32);
@@ -221,10 +245,12 @@ export function buildArticulatedCharacter(opts: {
       new THREE.MeshStandardMaterial({
         color: 0xfef08a,
         emissive: 0xf59e0b,
-        emissiveIntensity: 1.5,
+        emissiveIntensity: 1.6,
       })
     );
-    lantern.add(frame, glass);
+    const lanternLight = new THREE.PointLight(0xfbbf24, 1.35, 11);
+    lanternLight.position.set(0, 0, 0.08);
+    lantern.add(frame, glass, lanternLight);
     rightArm.forearm.add(lantern);
   }
 
@@ -247,7 +273,10 @@ export function buildArticulatedCharacter(opts: {
       pantsMat
     );
     shinMesh.position.y = -0.17;
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.3), bootMat);
+    const boot = new THREE.Mesh(
+      new RoundedBoxGeometry(0.22, 0.13, 0.32, 2, 0.04),
+      bootMat
+    );
     boot.position.set(0, -0.34, 0.05);
     boot.castShadow = true;
     shin.add(shinMesh, boot);
@@ -415,7 +444,12 @@ export function createFloatingLabelSprite(
 
 export function buildInteractiveNode3D(
   nodeId: NodeKind,
-  label: string
+  label: string,
+  shaderMaterials?: {
+    flameMat?: THREE.ShaderMaterial;
+    portalMat?: THREE.ShaderMaterial;
+    cageMat?: THREE.ShaderMaterial;
+  }
 ): BuiltNode3D {
   const grp = new THREE.Group();
   const spinnerMeshes: THREE.Object3D[] = [];
@@ -527,12 +561,13 @@ export function buildInteractiveNode3D(
     );
     chamberFrame.position.y = 1.98;
     flameMesh = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.34, 0),
-      new THREE.MeshStandardMaterial({
-        color: 0xfbbf24,
-        emissive: 0xf97316,
-        emissiveIntensity: 1.55,
-      })
+      new THREE.ConeGeometry(0.32, 0.72, 10),
+      shaderMaterials?.flameMat ??
+        new THREE.MeshStandardMaterial({
+          color: 0xfbbf24,
+          emissive: 0xf97316,
+          emissiveIntensity: 1.55,
+        })
     );
     flameMesh.position.y = 1.98;
     const pagodaRoof = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.55, 6), slateMat);
@@ -721,14 +756,15 @@ export function buildInteractiveNode3D(
     grp.add(npcRig.group);
     cageMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(1.3, 1.3, 2.8, 6, 1, true),
-      new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        emissive: 0x0284c7,
-        emissiveIntensity: 0.9,
-        transparent: true,
-        opacity: 0.42,
-        wireframe: true,
-      })
+      shaderMaterials?.cageMat ??
+        new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.9,
+          transparent: true,
+          opacity: 0.42,
+          wireframe: true,
+        })
     );
     cageMesh.position.y = 1.4;
     grp.add(cageMesh);
@@ -756,13 +792,14 @@ export function buildInteractiveNode3D(
     torus.rotation.y = Math.PI / 2;
 
     const inner = new THREE.Mesh(
-      new THREE.CircleGeometry(1.2, 24),
-      new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.44,
-        side: THREE.DoubleSide,
-      })
+      new THREE.CircleGeometry(1.22, 32),
+      shaderMaterials?.portalMat ??
+        new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.44,
+          side: THREE.DoubleSide,
+        })
     );
     inner.position.y = 1.7;
     inner.rotation.y = Math.PI / 2;
@@ -810,7 +847,11 @@ export function buildSiteEnvProp(
   spec: EnvPropSpec,
   wallMat: THREE.Material,
   roofMat: THREE.Material,
-  pillarMat: THREE.Material
+  pillarMat: THREE.Material,
+  shaderMaterials?: {
+    flameMat?: THREE.ShaderMaterial;
+    waterMat?: THREE.ShaderMaterial;
+  }
 ): THREE.Group {
   const grp = new THREE.Group();
   grp.position.set(spec.x, 0, spec.z);
@@ -940,12 +981,13 @@ export function buildSiteEnvProp(
     const ped = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.4, 0.95), pillarMat);
     ped.position.y = 1.2;
     const fire = new THREE.Mesh(
-      new THREE.ConeGeometry(0.4, 0.9, 8),
-      new THREE.MeshStandardMaterial({
-        color: 0xf97316,
-        emissive: 0xef4444,
-        emissiveIntensity: 1.75,
-      })
+      new THREE.ConeGeometry(0.42, 0.95, 10),
+      shaderMaterials?.flameMat ??
+        new THREE.MeshStandardMaterial({
+          color: 0xf97316,
+          emissive: 0xef4444,
+          emissiveIntensity: 1.75,
+        })
     );
     fire.position.y = 2.85;
     grp.add(ped, fire);
@@ -954,11 +996,12 @@ export function buildSiteEnvProp(
     rim.position.y = 0.175;
     const water = new THREE.Mesh(
       new THREE.PlaneGeometry(6.0, 3.4),
-      new THREE.MeshStandardMaterial({
-        color: 0x0ea5e9,
-        roughness: 0.15,
-        metalness: 0.35,
-      })
+      shaderMaterials?.waterMat ??
+        new THREE.MeshStandardMaterial({
+          color: 0x0ea5e9,
+          roughness: 0.15,
+          metalness: 0.35,
+        })
     );
     water.rotation.x = -Math.PI / 2;
     water.position.y = 0.37;

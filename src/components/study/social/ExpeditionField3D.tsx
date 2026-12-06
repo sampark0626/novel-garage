@@ -25,7 +25,9 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { Sky } from "three/examples/jsm/objects/Sky.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { FXAAPass } from "three/examples/jsm/postprocessing/FXAAPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
@@ -45,6 +47,15 @@ import {
   type BuiltNode3D,
   type CharacterAnimState,
 } from "@/lib/study/social-3d-entities";
+import {
+  createAnimatedFlameMaterial,
+  createFloatingWorldPopupSprite,
+  createHexBarrierMaterial,
+  createInstancedGrassField,
+  createPortalVortexMaterial,
+  createSoftParticleTexture,
+  createStylizedWaterMaterial,
+} from "@/lib/study/social-3d-shaders";
 import {
   createEerieBossTextures,
   createFloorVortexTexture,
@@ -137,6 +148,21 @@ const CASE_SKY_HEX: Record<string, number> = {
   "case-07": 0xd7ded8,
   "case-08": 0xcad4de,
   "case-09": 0xc4ccd4,
+};
+
+const CASE_TIME_OF_DAY: Record<
+  string,
+  { elevDeg: number; azimDeg: number; turbidity: number; rayleigh: number }
+> = {
+  "case-01": { elevDeg: 22, azimDeg: 135, turbidity: 6, rayleigh: 1.6 },
+  "case-02": { elevDeg: 38, azimDeg: 110, turbidity: 4, rayleigh: 1.1 },
+  "case-03": { elevDeg: 7, azimDeg: 215, turbidity: 9, rayleigh: 2.6 },
+  "case-04": { elevDeg: 32, azimDeg: 145, turbidity: 4.5, rayleigh: 1.3 },
+  "case-05": { elevDeg: 16, azimDeg: 165, turbidity: 7, rayleigh: 1.9 },
+  "case-06": { elevDeg: 24, azimDeg: 95, turbidity: 6.5, rayleigh: 1.8 },
+  "case-07": { elevDeg: 28, azimDeg: 155, turbidity: 5.5, rayleigh: 1.4 },
+  "case-08": { elevDeg: 10, azimDeg: 205, turbidity: 8.5, rayleigh: 2.4 },
+  "case-09": { elevDeg: 6, azimDeg: 225, turbidity: 10, rayleigh: 2.9 },
 };
 
 function disposeObjectTree(root: THREE.Object3D) {
@@ -248,6 +274,7 @@ export function ExpeditionField3D({
       | { kind: "beam"; sx: number; sz: number; tx: number; tz: number; color: number }
       | { kind: "ring"; x: number; z: number; color: number }
       | { kind: "dust"; x: number; z: number }
+      | { kind: "popup"; x: number; y: number; z: number; text: string; bg: string }
     >
   >([]);
   const prevBarriersRef = useRef({ b1: false, b2: false });
@@ -745,7 +772,25 @@ export function ExpeditionField3D({
     const scene = new THREE.Scene();
     const skyHex = CASE_SKY_HEX[caseFile.id] ?? 0xdbe4ee;
     scene.background = new THREE.Color(skyHex);
-    scene.fog = new THREE.FogExp2(skyHex, 0.0055);
+    scene.fog = new THREE.FogExp2(skyHex, 0.0042);
+
+    // Physically-based Atmospheric Sky (three/examples/jsm/objects/Sky.js)
+    const sky = new Sky();
+    sky.scale.setScalar(220);
+    const tod = CASE_TIME_OF_DAY[caseFile.id] ?? CASE_TIME_OF_DAY["case-01"];
+    const skyUniforms = sky.material.uniforms;
+    skyUniforms["turbidity"].value = tod.turbidity;
+    skyUniforms["rayleigh"].value = tod.rayleigh;
+    skyUniforms["mieCoefficient"].value = 0.005;
+    skyUniforms["mieDirectionalG"].value = 0.82;
+    const sunVec = new THREE.Vector3();
+    sunVec.setFromSphericalCoords(
+      1,
+      THREE.MathUtils.degToRad(90 - tod.elevDeg),
+      THREE.MathUtils.degToRad(tod.azimDeg)
+    );
+    skyUniforms["sunPosition"].value.copy(sunVec);
+    scene.add(sky);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
@@ -753,11 +798,12 @@ export function ExpeditionField3D({
     scene.environment = envRT.texture;
     scene.environmentIntensity = 0.28;
 
-    const camera = new THREE.PerspectiveCamera(56, 16 / 9, 0.1, 240);
+    const camera = new THREE.PerspectiveCamera(56, 16 / 9, 0.1, 260);
     scene.add(camera);
 
     let composer: EffectComposer | null = null;
     let bloomPass: UnrealBloomPass | null = null;
+    let fxaaPass: FXAAPass | null = null;
     try {
       composer = new EffectComposer(renderer);
       composer.addPass(new RenderPass(scene, camera));
@@ -769,9 +815,12 @@ export function ExpeditionField3D({
       );
       composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
+      fxaaPass = new FXAAPass();
+      composer.addPass(fxaaPass);
     } catch {
       composer = null;
       bloomPass = null;
+      fxaaPass = null;
     }
 
     // Load Real Historic Site Photographs + Eerie Entity Portrait
@@ -955,9 +1004,26 @@ export function ExpeditionField3D({
       });
     });
 
+    // GLSL Shaders + GPU Instanced Stylized Grass Field
+    const hexShieldMat = createHexBarrierMaterial(0xdc2626, 0xfbbf24, 0.56);
+    const rescueCageMat = createHexBarrierMaterial(0x0ea5e9, 0x7dd3fc, 0.48);
+    const portalVortexMat = createPortalVortexMaterial(0x38bdf8, 0x1e3a5f);
+    const flameShaderMat = createAnimatedFlameMaterial();
+    const waterShaderMat = createStylizedWaterMaterial();
+    const softParticleTex = createSoftParticleTexture(
+      theme.particleKind === "ember" || theme.particleKind === "spark"
+        ? "#fbbf24"
+        : "#e0f2fe"
+    );
+    const grassField = createInstancedGrassField(caseFile.id);
+    scene.add(grassField.mesh);
+
     // Site-specific 3D Environmental Architecture & Landmarks (tramcar, pavilions, towers, etc.)
     layout.envProps.forEach((spec) => {
-      const prop = buildSiteEnvProp(spec, wallMat, roofMat, pillarMat);
+      const prop = buildSiteEnvProp(spec, wallMat, roofMat, pillarMat, {
+        flameMat: flameShaderMat,
+        waterMat: waterShaderMat,
+      });
       scene.add(prop);
     });
 
@@ -975,30 +1041,19 @@ export function ExpeditionField3D({
       });
     }
 
-    // 3D Energy Barriers (Zone 1->2 & Zone 2->3) across 48m depth
+    // GLSL Hexagonal Force-Field Barriers (Zone 1->2 & Zone 2->3)
     function createBarrierMesh(bx: number) {
       const grp = new THREE.Group();
       grp.position.set(bx, 0, 0);
-      const panel = new THREE.Mesh(
-        new THREE.PlaneGeometry(46.4, 4.6),
-        new THREE.MeshBasicMaterial({
-          color: 0xdc2626,
-          transparent: true,
-          opacity: 0.32,
-          side: THREE.DoubleSide,
-        })
-      );
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(46.4, 4.8), hexShieldMat);
       panel.rotation.y = Math.PI / 2;
-      panel.position.y = 2.3;
-      const frame = new THREE.Mesh(
-        new THREE.BoxGeometry(0.22, 4.6, 46.4),
-        new THREE.MeshBasicMaterial({
-          color: 0x9b2c2c,
-          wireframe: true,
-        })
+      panel.position.y = 2.4;
+      const topBeam = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.16, 46.6),
+        new THREE.MeshBasicMaterial({ color: 0xfca5a5 })
       );
-      frame.position.y = 2.3;
-      grp.add(panel, frame);
+      topBeam.position.y = 4.82;
+      grp.add(panel, topBeam);
       scene.add(grp);
       return grp;
     }
@@ -1236,7 +1291,11 @@ export function ExpeditionField3D({
 
     (Object.keys(layout.nodes) as NodeKind[]).forEach((nodeId) => {
       const pos = layout.nodes[nodeId];
-      const built = buildInteractiveNode3D(nodeId, shortLabels[nodeId]);
+      const built = buildInteractiveNode3D(nodeId, shortLabels[nodeId], {
+        flameMat: flameShaderMat,
+        portalMat: portalVortexMat,
+        cageMat: rescueCageMat,
+      });
       built.group.position.set(pos.x, 0, pos.z);
       scene.add(built.group);
       nodeBuiltMap.set(nodeId, built);
@@ -1274,21 +1333,27 @@ export function ExpeditionField3D({
       floorArrows.push(am);
     }
 
-    // Ambient Floating Particles across enlarged 96m x 48m courtyard
-    const ambientCount = 110;
+    // Soft Radial-Halo Ambient Particles across 96m x 48m courtyard
+    const ambientCount = 130;
     const ambientPos = new Float32Array(ambientCount * 3);
     for (let i = 0; i < ambientCount; i++) {
       ambientPos[i * 3] = ((i * 11.7) % 94) - 47;
-      ambientPos[i * 3 + 1] = 0.6 + ((i * 2.9) % 7.5);
+      ambientPos[i * 3 + 1] = 0.6 + ((i * 2.9) % 8.5);
       ambientPos[i * 3 + 2] = ((i * 7.3) % 46) - 23;
     }
     const ambientGeo = new THREE.BufferGeometry();
     ambientGeo.setAttribute("position", new THREE.BufferAttribute(ambientPos, 3));
     const ambientMat = new THREE.PointsMaterial({
-      color: 0xffffff,
-      size: 0.24,
+      color:
+        theme.particleKind === "ember" || theme.particleKind === "spark"
+          ? 0xfbbf24
+          : 0xf8fafc,
+      map: softParticleTex,
+      size: 0.48,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.78,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
     });
     scene.add(new THREE.Points(ambientGeo, ambientMat));
 
@@ -1297,6 +1362,11 @@ export function ExpeditionField3D({
       vx: number;
       vy: number;
       vz: number;
+      life: number;
+      maxLife: number;
+    }> = [];
+    const activePopups: Array<{
+      sprite: THREE.Sprite;
       life: number;
       maxLife: number;
     }> = [];
@@ -1327,6 +1397,9 @@ export function ExpeditionField3D({
       }
       if (bloomPass) {
         bloomPass.setSize(w, h);
+      }
+      if (fxaaPass) {
+        fxaaPass.setSize(w * dpr, h * dpr);
       }
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -1426,6 +1499,14 @@ export function ExpeditionField3D({
       const tSec = now / 1000;
       const st = latestRef.current;
 
+      // Step Custom GLSL Shaders + GPU Wind Grass
+      hexShieldMat.uniforms.uTime.value = tSec;
+      rescueCageMat.uniforms.uTime.value = tSec;
+      portalVortexMat.uniforms.uTime.value = tSec;
+      flameShaderMat.uniforms.uTime.value = tSec;
+      waterShaderMat.uniforms.uTime.value = tSec;
+      grassField.material.uniforms.uTime.value = tSec;
+
       if (st.barrier1Open && !prevBarriersRef.current.b1) {
         prevBarriersRef.current.b1 = true;
         playSocialSfx("barrier", st.sfxEnabled);
@@ -1438,6 +1519,14 @@ export function ExpeditionField3D({
           z: 0,
           color: 0xf59e0b,
           count: 28,
+        });
+        fxQueueRef.current.push({
+          kind: "popup",
+          x: BARRIER1_X,
+          y: 3.4,
+          z: 0,
+          text: "1차 결계 해제!",
+          bg: "#d97706",
         });
       }
       if (st.barrier2Open && !prevBarriersRef.current.b2) {
@@ -1452,6 +1541,14 @@ export function ExpeditionField3D({
           z: 0,
           color: 0x10b981,
           count: 32,
+        });
+        fxQueueRef.current.push({
+          kind: "popup",
+          x: BARRIER2_X,
+          y: 3.4,
+          z: 0,
+          text: "2차 결계 해제!",
+          bg: "#059669",
         });
       }
 
@@ -1841,6 +1938,28 @@ export function ExpeditionField3D({
           rm.position.set(ev.x, 0.08, ev.z);
           scene.add(rm);
           activeRings.push({ mesh: rm, life: 0 });
+        } else if (ev.kind === "popup") {
+          const ps = createFloatingWorldPopupSprite(ev.text, ev.bg);
+          ps.position.set(ev.x, ev.y, ev.z);
+          scene.add(ps);
+          activePopups.push({ sprite: ps, life: 0, maxLife: 1.45 });
+        }
+      }
+
+      for (let i = activePopups.length - 1; i >= 0; i--) {
+        const pop = activePopups[i];
+        pop.life += dt;
+        pop.sprite.position.y += dt * 1.4;
+        (pop.sprite.material as THREE.SpriteMaterial).opacity = Math.max(
+          0,
+          1 - Math.max(0, pop.life - 0.5) / (pop.maxLife - 0.5)
+        );
+        if (pop.life >= pop.maxLife) {
+          scene.remove(pop.sprite);
+          const sm = pop.sprite.material as THREE.SpriteMaterial;
+          sm.map?.dispose();
+          sm.dispose();
+          activePopups.splice(i, 1);
         }
       }
 
@@ -1913,6 +2032,13 @@ export function ExpeditionField3D({
         posAttr.setXY(i, nx, ny);
       }
       posAttr.needsUpdate = true;
+
+      // Smooth Sprint Camera FOV Kick (56 -> 63 deg) & Follow Camera
+      const targetFov = !isFirst && p.moving && isSprint ? 63 : 56;
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 7);
+        camera.updateProjectionMatrix();
+      }
 
       // Smooth 1st-Person vs 3rd-Person Camera for 96m x 48m World
       const fx = Math.cos(p.yaw);
@@ -2025,6 +2151,15 @@ export function ExpeditionField3D({
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       composer?.dispose();
+      sky.material.dispose();
+      sky.geometry.dispose();
+      hexShieldMat.dispose();
+      rescueCageMat.dispose();
+      portalVortexMat.dispose();
+      flameShaderMat.dispose();
+      waterShaderMat.dispose();
+      softParticleTex.dispose();
+      grassField.dispose();
       panoTex.dispose();
       muralTex.dispose();
       entityPortraitTex.dispose();
@@ -2048,6 +2183,7 @@ export function ExpeditionField3D({
     theme.accentColor,
     theme.groundBg,
     theme.landmarkStyle,
+    theme.particleKind,
     theme.pathColor,
     theme.roofColor,
     theme.sitePhotoSrc,
@@ -2093,6 +2229,16 @@ export function ExpeditionField3D({
           tz: layout.bossPos.z,
           color: isCorrect ? 0xf59e0b : 0x94a3b8,
         });
+        if (isCorrect) {
+          fxQueueRef.current.push({
+            kind: "popup",
+            x: layout.bossPos.x,
+            y: 4.5,
+            z: layout.bossPos.z,
+            text: "개체 약화 성공!",
+            bg: "#b45309",
+          });
+        }
         setFieldChatter(
           isCorrect
             ? {
@@ -2124,6 +2270,14 @@ export function ExpeditionField3D({
             color: 0x10b981,
             count: 24,
           });
+          fxQueueRef.current.push({
+            kind: "popup",
+            x: pos.x,
+            y: 3.5,
+            z: pos.z,
+            text: "실종자 구조 완료!",
+            bg: "#047857",
+          });
           setFieldChatter({
             speaker: getTrappedSpeaker(rIdx, q.trappedPerson, true),
             text: `구해주셔서 고마워요, 준선 요원! 뒤쪽에서 안전하게 따라갈게요!`,
@@ -2153,6 +2307,16 @@ export function ExpeditionField3D({
           color: isCorrect ? 0x1e3a5f : 0x9b2c2c,
           count: 18,
         });
+        if (isCorrect) {
+          fxQueueRef.current.push({
+            kind: "popup",
+            x: pos.x,
+            y: 3.4,
+            z: pos.z,
+            text: "관문 해독 완료!",
+            bg: "#1e3a5f",
+          });
+        }
         setFieldChatter(
           isCorrect
             ? {
@@ -2487,6 +2651,15 @@ export function ExpeditionField3D({
             onMarkInspected={(clueId) => {
               playSocialSfx("ritual", sfxEnabled);
               onInspectClue(clueId);
+              const p = playerStateRef.current;
+              fxQueueRef.current.push({
+                kind: "popup",
+                x: p.x,
+                y: 3.0,
+                z: p.z,
+                text: "+15 RP 사료 감식!",
+                bg: "#0f766e",
+              });
               setFieldChatter({
                 speaker: getJunseonSpeaker("victory"),
                 text: `현장 사료 #${activeModal.clueIndex + 1} 감식 완료! 교과서 핵심 개념이 머리에 쏙 들어왔어 (+15 RP)`,
