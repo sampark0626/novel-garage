@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   FileWarning,
   FolderOpen,
+  Lock,
   RotateCcw,
   ShieldAlert,
   Stamp,
@@ -21,9 +22,11 @@ import {
   WrongAnswerQuarantineView,
 } from "@/components/study/social/SocialSubModes";
 import {
-  ALL_ARCHIVE_CARDS,
+  ALL_FIXED_ITEMS,
+  ALL_QUESTIONS,
   SOCIAL_CASE_FILES,
 } from "@/lib/study/social-grade5-data";
+import type { CaseQuestion } from "@/lib/study/social-types";
 import {
   type CaseStepProgress,
   useSocialProgress,
@@ -47,34 +50,79 @@ export function SocialAnomalyHQ() {
   const selectedCase =
     SOCIAL_CASE_FILES.find((c) => c.id === selectedCaseId) ?? null;
 
-  function handleStepUpdate(
-    caseId: string,
-    patch: Partial<CaseStepProgress>
-  ) {
+  function handleReadGuidelines(caseId: string) {
     updateProgress((prev) => {
       const current = prev.caseSteps[caseId] ?? DEFAULT_CASE_STEP;
-      const updated = { ...current, ...patch };
-      let addedXp = 0;
-      if (patch.guidelinesRead && !current.guidelinesRead) addedXp += 20;
-      if (patch.fieldCleared && !current.fieldCleared) addedXp += 40;
-      if (patch.drillCleared && !current.drillCleared) addedXp += 40;
+      if (current.guidelinesRead) return prev;
       return {
         ...prev,
-        xp: prev.xp + addedXp,
+        xp: prev.xp + 20,
         caseSteps: {
           ...prev.caseSteps,
-          [caseId]: updated,
+          [caseId]: { ...current, guidelinesRead: true },
         },
       };
     });
   }
 
-  function handleFinishSeal(
+  function handleDrillComplete(caseId: string) {
+    updateProgress((prev) => {
+      const current = prev.caseSteps[caseId] ?? DEFAULT_CASE_STEP;
+      const bonus = current.drillCleared ? 10 : 40;
+      return {
+        ...prev,
+        xp: prev.xp + bonus,
+        caseSteps: {
+          ...prev.caseSteps,
+          [caseId]: { ...current, drillCleared: true },
+        },
+      };
+    });
+  }
+
+  function handleUnlockFixedItem(itemId: string) {
+    updateProgress((prev) => {
+      if (prev.collectedItemIds.includes(itemId)) return prev;
+      return {
+        ...prev,
+        xp: prev.xp + 25,
+        collectedItemIds: [...prev.collectedItemIds, itemId],
+      };
+    });
+  }
+
+  function handleAnswerQuestion(question: CaseQuestion, isCorrect: boolean) {
+    updateProgress((prev) => {
+      const seenSet = new Set(prev.seenQuestionIds);
+      seenSet.add(question.id);
+
+      const masteredSet = new Set(prev.masteredQuestionIds);
+      const wrongSet = new Set(prev.wrongQuestionIds);
+      let addedXp = 0;
+
+      if (isCorrect) {
+        wrongSet.delete(question.id);
+        addedXp = masteredSet.has(question.id) ? 5 : 15;
+        masteredSet.add(question.id);
+      } else {
+        wrongSet.add(question.id);
+      }
+
+      return {
+        ...prev,
+        xp: prev.xp + addedXp,
+        seenQuestionIds: Array.from(seenSet),
+        masteredQuestionIds: Array.from(masteredSet),
+        wrongQuestionIds: Array.from(wrongSet),
+      };
+    });
+  }
+
+  function handleCompleteExpedition(
     caseId: string,
     score: number,
     total: number,
-    missedIds: string[],
-    solvedIds: string[]
+    rescuedCount: number
   ) {
     const passThreshold = Math.ceil(total * 0.8);
     const passed = score >= passThreshold;
@@ -87,21 +135,23 @@ export function SocialAnomalyHQ() {
           ? [...prev.sealedCases, caseId]
           : prev.sealedCases;
 
-      const wrongSet = new Set(prev.wrongQuestionIds);
-      for (const id of solvedIds) wrongSet.delete(id);
-      for (const id of missedIds) wrongSet.add(id);
-
-      const addedXp = (passed && !alreadySealed ? 100 : 15) + score * 5;
+      const prevCount = prev.caseRunCounts[caseId] ?? 0;
+      const addedXp = (passed && !alreadySealed ? 80 : 25) + rescuedCount * 10;
 
       return {
         ...prev,
         xp: prev.xp + addedXp,
         sealedCases: nextSealed,
-        wrongQuestionIds: Array.from(wrongSet),
+        rescuedPeopleTotal: prev.rescuedPeopleTotal + rescuedCount,
+        caseRunCounts: {
+          ...prev.caseRunCounts,
+          [caseId]: prevCount + 1,
+        },
         caseSteps: {
           ...prev.caseSteps,
           [caseId]: {
             ...current,
+            fieldCleared: true,
             bestSealScore: Math.max(current.bestSealScore, score),
           },
         },
@@ -125,7 +175,12 @@ export function SocialAnomalyHQ() {
   ) {
     updateProgress((prev) => {
       const wrongSet = new Set(prev.wrongQuestionIds);
-      for (const id of solvedIds) wrongSet.delete(id);
+      const masteredSet = new Set(prev.masteredQuestionIds);
+      const seenSet = new Set([...prev.seenQuestionIds, ...solvedIds, ...missedIds]);
+      for (const id of solvedIds) {
+        wrongSet.delete(id);
+        masteredSet.add(id);
+      }
       for (const id of missedIds) wrongSet.add(id);
 
       const now = new Date();
@@ -133,6 +188,8 @@ export function SocialAnomalyHQ() {
       return {
         ...prev,
         xp: prev.xp + score * 4,
+        seenQuestionIds: Array.from(seenSet),
+        masteredQuestionIds: Array.from(masteredSet),
         wrongQuestionIds: Array.from(wrongSet),
         mockExamHistory: [
           { date: dateStr, score, total },
@@ -158,6 +215,9 @@ export function SocialAnomalyHQ() {
     updateProgress((prev) => ({
       ...prev,
       xp: prev.xp + 15,
+      masteredQuestionIds: Array.from(
+        new Set([...prev.masteredQuestionIds, questionId])
+      ),
       wrongQuestionIds: prev.wrongQuestionIds.filter((id) => id !== questionId),
     }));
   }
@@ -170,14 +230,17 @@ export function SocialAnomalyHQ() {
   }> = [
     {
       key: "cases",
-      label: "사건 파일",
+      label: "유적지 출동",
       count: `${progress.sealedCases.length}/${SOCIAL_CASE_FILES.length}`,
       icon: FolderOpen,
     },
     {
       key: "timeline",
       label: "연표 복원실",
-      count: progress.timelineBestScore > 0 ? `${progress.timelineBestScore}점` : undefined,
+      count:
+        progress.timelineBestScore > 0
+          ? `${progress.timelineBestScore}점`
+          : undefined,
       icon: CalendarClock,
     },
     {
@@ -187,8 +250,8 @@ export function SocialAnomalyHQ() {
     },
     {
       key: "archive",
-      label: "기밀 아카이브",
-      count: `${progress.checkedArchiveCards.length}/${ALL_ARCHIVE_CARDS.length}`,
+      label: "장비함 · 도감",
+      count: `${progress.collectedItemIds.length}/${ALL_FIXED_ITEMS.length}`,
       icon: Archive,
     },
     {
@@ -199,8 +262,8 @@ export function SocialAnomalyHQ() {
     },
   ];
 
-  const sealedRatio = Math.round(
-    (progress.sealedCases.length / SOCIAL_CASE_FILES.length) * 100
+  const masteredPercent = Math.round(
+    (progress.masteredQuestionIds.length / ALL_QUESTIONS.length) * 100
   );
 
   return (
@@ -212,7 +275,7 @@ export function SocialAnomalyHQ() {
               한국사 이상현상 연구원 · 조선~대한제국 분소
             </h1>
             <p className="text-[14px] text-stone-600">
-              담당 요원: 준선 · 기밀 문서 제5학년 2단원(70~99쪽) 왜곡 현장 정화 작전
+              담당 요원: 준선 · 유적지 진입 관문 · 발원지 개체 조우 · 실종자 구조 출동 본부 (70~99쪽)
             </p>
           </div>
 
@@ -223,48 +286,60 @@ export function SocialAnomalyHQ() {
             <p className="text-[13px] font-medium text-stone-500">
               연구 점수 {progress.xp} RP
               {rank.nextTitle && rank.nextMinXp
-                ? ` · 다음 승급 '${rank.nextTitle}'까지 ${Math.max(0, rank.nextMinXp - progress.xp)} RP`
+                ? ` · 다음 '${rank.nextTitle}'까지 ${Math.max(0, rank.nextMinXp - progress.xp)} RP`
                 : " · 최고 직위 달성"}
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
-          <div className="sm:col-span-2 space-y-2">
-            <div className="flex items-center justify-between text-[13px] font-semibold tabular-nums">
-              <span className="text-stone-700">
-                전체 사적 현장 봉인율 ({progress.sealedCases.length} /{" "}
-                {SOCIAL_CASE_FILES.length})
-              </span>
-              <span className="text-[#1e3a5f]">{sealedRatio}%</span>
-            </div>
-            <div className="h-2.5 w-full rounded-full bg-stone-100 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-[#1e3a5f] transition-[width] duration-300"
-                style={{ width: `${sealedRatio}%` }}
-              />
-            </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-[13px] tabular-nums">
+          <div className="rounded-xl border border-stone-200 bg-[#f7f7f5] px-4 py-3">
+            <p className="text-stone-500">봉인된 유적지</p>
+            <p className="text-[17px] font-bold text-stone-900 mt-0.5">
+              {progress.sealedCases.length} / {SOCIAL_CASE_FILES.length}곳
+            </p>
           </div>
+          <div className="rounded-xl border border-stone-200 bg-[#f7f7f5] px-4 py-3">
+            <p className="text-stone-500">고정 개념 아이템</p>
+            <p className="text-[17px] font-bold text-[#1e3a5f] mt-0.5">
+              {progress.collectedItemIds.length} / {ALL_FIXED_ITEMS.length}종
+            </p>
+          </div>
+          <div className="rounded-xl border border-stone-200 bg-[#f7f7f5] px-4 py-3">
+            <p className="text-stone-500">구조한 실종자</p>
+            <p className="text-[17px] font-bold text-emerald-800 mt-0.5">
+              {progress.rescuedPeopleTotal}명
+            </p>
+          </div>
+          <div className="rounded-xl border border-stone-200 bg-[#f7f7f5] px-4 py-3">
+            <p className="text-stone-500">다회차 개념 해독률</p>
+            <p className="text-[17px] font-bold text-[#9b2c2c] mt-0.5">
+              {progress.masteredQuestionIds.length} / {ALL_QUESTIONS.length}문항 ({masteredPercent}%)
+            </p>
+          </div>
+        </div>
 
-          <div className="flex sm:justify-end">
-            <button
-              type="button"
-              onClick={() => {
-                if (
-                  window.confirm(
-                    "연구 점수와 봉인 기록을 모두 처음 상태로 초기화할까요?"
-                  )
-                ) {
-                  resetProgress();
-                  setSelectedCaseId(null);
-                }
-              }}
-              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-stone-500 hover:text-[#9b2c2c] transition-colors"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>기록 초기화</span>
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[13px] text-stone-600">
+            유적지를 다시 출동할 때마다 퀴즈 문제와 실종자가 새롭게 바뀌며 핵심 개념 아이템 21종을 모을 수 있습니다
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              if (
+                window.confirm(
+                  "연구 점수, 아이템, 다회차 해독 기록을 모두 초기화할까요?"
+                )
+              ) {
+                resetProgress();
+                setSelectedCaseId(null);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-stone-500 hover:text-[#9b2c2c] transition-colors"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>기록 초기화</span>
+          </button>
         </div>
       </section>
 
@@ -272,14 +347,22 @@ export function SocialAnomalyHQ() {
         <CaseMissionView
           key={selectedCase.id}
           caseFile={selectedCase}
+          progress={progress}
           stepProgress={
             progress.caseSteps[selectedCase.id] ?? DEFAULT_CASE_STEP
           }
-          isSealed={progress.sealedCases.includes(selectedCase.id)}
           onBack={() => setSelectedCaseId(null)}
-          onStepUpdate={(patch) => handleStepUpdate(selectedCase.id, patch)}
-          onFinishSeal={(score, total, missedIds, solvedIds) =>
-            handleFinishSeal(selectedCase.id, score, total, missedIds, solvedIds)
+          onReadGuidelines={() => handleReadGuidelines(selectedCase.id)}
+          onDrillComplete={() => handleDrillComplete(selectedCase.id)}
+          onUnlockFixedItem={handleUnlockFixedItem}
+          onAnswerQuestion={handleAnswerQuestion}
+          onCompleteExpedition={(score, total, rescuedCount) =>
+            handleCompleteExpedition(
+              selectedCase.id,
+              score,
+              total,
+              rescuedCount
+            )
           }
         />
       ) : (
@@ -328,20 +411,15 @@ export function SocialAnomalyHQ() {
 
           {activeTab === "cases" && (
             <section
-              aria-label="7개 사적 이상 현장"
+              aria-label="7개 사적 이상 유적지"
               className="grid grid-cols-1 md:grid-cols-2 gap-5"
             >
               {SOCIAL_CASE_FILES.map((c) => {
                 const isSealed = progress.sealedCases.includes(c.id);
-                const step = progress.caseSteps[c.id] ?? DEFAULT_CASE_STEP;
-                const started =
-                  step.guidelinesRead || step.fieldCleared || step.drillCleared;
-                const completedCount = [
-                  step.guidelinesRead,
-                  step.fieldCleared,
-                  step.drillCleared,
-                  isSealed,
-                ].filter(Boolean).length;
+                const runCount = progress.caseRunCounts[c.id] ?? 0;
+                const masteredInCase = c.questions.filter((q) =>
+                  progress.masteredQuestionIds.includes(q.id)
+                ).length;
 
                 return (
                   <button
@@ -355,7 +433,7 @@ export function SocialAnomalyHQ() {
                         : "border-stone-200 hover:border-[#1e3a5f]"
                     )}
                   >
-                    <div className="space-y-2.5">
+                    <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2 text-[13px] font-bold tabular-nums">
                         <span className="text-[#9b2c2c]">
                           {c.code} · {c.pageRange}
@@ -363,42 +441,72 @@ export function SocialAnomalyHQ() {
                         {isSealed ? (
                           <span className="inline-flex items-center gap-1 text-emerald-800">
                             <Stamp className="h-3.5 w-3.5" />
-                            <span>봉인 완료</span>
+                            <span>봉인 완료 ({runCount}회 출동)</span>
                           </span>
-                        ) : started ? (
+                        ) : runCount > 0 ? (
                           <span className="text-[#1e3a5f]">
-                            조사 중 ({completedCount}/4)
+                            {runCount}회 출동 완료
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-stone-500">
                             <FileWarning className="h-3.5 w-3.5" />
-                            <span>미조사 · 위험도 {c.anomalyLevel}</span>
+                            <span>미출동 · 위험도 {c.anomalyLevel}</span>
                           </span>
                         )}
                       </div>
 
-                      <h2 className="font-serif text-xl font-bold text-stone-900 group-hover:text-[#1e3a5f] transition-colors">
-                        {c.title}
-                      </h2>
-                      <p className="text-[13px] font-semibold text-stone-500">
-                        {c.siteName}
-                      </p>
+                      <div>
+                        <h2 className="font-serif text-xl font-bold text-stone-900 group-hover:text-[#1e3a5f] transition-colors">
+                          {c.title}
+                        </h2>
+                        <p className="text-[13px] font-semibold text-stone-500 mt-0.5">
+                          {c.siteName}
+                        </p>
+                      </div>
+
                       <p className="text-[14px] leading-relaxed text-stone-600">
                         {c.briefing}
                       </p>
+
+                      <ul className="space-y-1 border-t border-stone-100 pt-3">
+                        {c.fixedItems.map((item) => {
+                          const owned = progress.collectedItemIds.includes(
+                            item.id
+                          );
+                          return (
+                            <li
+                              key={item.id}
+                              className="flex items-center gap-2 text-[13px]"
+                            >
+                              {owned ? (
+                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                              ) : (
+                                <Lock className="h-3.5 w-3.5 shrink-0 text-stone-400" />
+                              )}
+                              <span
+                                className={cn(
+                                  "truncate",
+                                  owned
+                                    ? "font-semibold text-stone-800"
+                                    : "text-stone-500"
+                                )}
+                              >
+                                {item.name}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
                     </div>
 
                     <div className="pt-3.5 border-t border-stone-100 flex items-center justify-between text-[13px] font-semibold">
-                      <span className="flex items-center gap-1.5 text-stone-500 tabular-nums">
-                        {isSealed && (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-                        )}
-                        <span>
-                          최고 심사 {step.bestSealScore} / {c.questions.length}
-                        </span>
+                      <span className="text-stone-600 tabular-nums">
+                        개념 해독 {masteredInCase} / {c.questions.length}문항
                       </span>
                       <span className="inline-flex items-center gap-1 text-[#1e3a5f]">
-                        <span>{isSealed ? "복습 입장" : "현장 조사"}</span>
+                        <span>
+                          {runCount > 0 ? "새 퀴즈로 재출동" : "유적지 출동"}
+                        </span>
                         <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
                       </span>
                     </div>
@@ -424,6 +532,7 @@ export function SocialAnomalyHQ() {
 
           {activeTab === "archive" && (
             <ArchiveDexView
+              collectedItemIds={progress.collectedItemIds}
               checkedIds={progress.checkedArchiveCards}
               onToggleCheck={handleToggleArchive}
             />

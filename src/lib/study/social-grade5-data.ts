@@ -1,111 +1,13 @@
-export interface GuidelineRule {
-  ruleNo: string;
-  title: string;
-  body: string;
-  keywords: string[];
-  glossary?: { term: string; meaning: string }[];
-}
+import { getQuestionsForCase, SOCIAL_QUIZ_BANK } from "@/lib/study/social-quiz-bank";
+import type {
+  ArchiveCard,
+  CaseQuestion,
+  ConceptItem,
+  SocialCaseFile,
+  TimelineEvent,
+} from "@/lib/study/social-types";
 
-export interface FieldChoice {
-  id: string;
-  label: string;
-  isCorrect: boolean;
-  response: string;
-  knowledgePoint: string;
-}
-
-export interface FieldScene {
-  id: string;
-  speaker: string;
-  location: string;
-  situation: string;
-  anomalyCue: string;
-  prompt: string;
-  choices: FieldChoice[];
-}
-
-export type DrillSpec =
-  | {
-      type: "match";
-      title: string;
-      instruction: string;
-      pairs: Array<{ id: string; left: string; right: string }>;
-    }
-  | {
-      type: "sort";
-      title: string;
-      instruction: string;
-      bins: [
-        { id: string; label: string; hint: string },
-        { id: string; label: string; hint: string },
-      ];
-      items: Array<{ id: string; text: string; correctBin: string; note: string }>;
-    }
-  | {
-      type: "order";
-      title: string;
-      instruction: string;
-      steps: Array<{ id: string; text: string; hint: string }>;
-    }
-  | {
-      type: "redline";
-      title: string;
-      instruction: string;
-      clauses: Array<{
-        id: string;
-        code: string;
-        text: string;
-        isAnomaly: boolean;
-        reason: string;
-      }>;
-    };
-
-export interface CaseQuestion {
-  id: string;
-  caseId: string;
-  caseCode: string;
-  kind: "choice" | "ox";
-  prompt: string;
-  sourceQuote?: string;
-  options: string[];
-  correctIndex: number;
-  explanation: string;
-}
-
-export interface ArchiveCard {
-  id: string;
-  caseId: string;
-  pageRef: string;
-  title: string;
-  summary: string;
-  mustKnow: string;
-}
-
-export interface SocialCaseFile {
-  id: string;
-  code: string;
-  title: string;
-  siteName: string;
-  pageRange: string;
-  anomalyLevel: "주의" | "경계" | "심각" | "위급";
-  entityName: string;
-  briefing: string;
-  sealName: string;
-  guidelines: GuidelineRule[];
-  fieldScenes: FieldScene[];
-  drill: DrillSpec;
-  questions: CaseQuestion[];
-  archiveCards: ArchiveCard[];
-}
-
-export interface TimelineEvent {
-  id: string;
-  year: number;
-  yearLabel: string;
-  title: string;
-  detail: string;
-  caseId: string;
-}
+export * from "@/lib/study/social-types";
 
 export const TIMELINE_EVENTS: TimelineEvent[] = [
   {
@@ -233,6 +135,44 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
     entityName: "백년 고택의 훼손된 가첩",
     briefing:
       "한양의 오래된 종갓집에서 가문 기록이 저절로 찢겨 나가고 있습니다. 유교 질서, 삼강행실도, 관혼상제와 조선의 신분·성별 생활 규칙이 뒤바뀐 이상현상을 바로잡아야 합니다.",
+    entryBrief:
+      "종갓집 대문 앞 솟을대문이 짙은 먹 안개에 잠겼습니다. 유교의 기본 정신과 『삼강행실도』, 법적·실제 신분 관문을 통과해 유적지 안으로 진입하세요.",
+    entityBrief:
+      "안채 대청마루 한가운데에 '백년 고택의 훼손된 가첩' 개체가 솟아올라 관혼상제와 4신분 질서를 뒤섞고 있습니다. 핵심 개념 아이템을 가동해 개체를 약화시키세요.",
+    rescueBrief:
+      "사당과 사랑채 안쪽, 왜곡된 기록에 속아 길을 잃은 탐사원과 관람객들이 갇혀 있습니다. 조선 전기 vs 후기 지위 변화와 예절 지식으로 실종자를 구출하세요.",
+    fixedItems: [
+      {
+        id: "item-c1-entry",
+        caseId: "case-01",
+        stage: "entry",
+        name: "『삼강행실도』 한글 풀이본",
+        pageRef: "70쪽",
+        roleLabel: "진입 장비",
+        lore: "최루백의 효행 그림과 한글 뜻풀이가 온전히 보존된 판본",
+        examCore: "유교 도리(임금·부모·부부), 그림 + 한글 풀이, 백성 실천",
+      },
+      {
+        id: "item-c1-entity",
+        caseId: "case-01",
+        stage: "entity",
+        name: "관혼상제 예절 두루마리",
+        pageRef: "71쪽",
+        roleLabel: "개체 격리",
+        lore: "관례·혼례·상례·제례 네 가지 집안 예절이 순서대로 적힌 비단 두루마리",
+        examCore: "관례(어른 됨)·혼례(결혼)·상례(장례)·제례(제사) 구분",
+      },
+      {
+        id: "item-c1-rescue",
+        caseId: "case-01",
+        stage: "rescue",
+        name: "조선 4신분·국역 호패",
+        pageRef: "72~73쪽",
+        roleLabel: "구조 부적",
+        lore: "법적(양인·천인)·실제(양반·중인·상민·천민)와 전기 남녀 균등 상속이 새겨진 호패",
+        examCore: "국역 면제(양반) · 의관/화원/역관(중인) · 전기 균등 상속/처가살이",
+      },
+    ],
     sealName: "유교 예절의 인장",
     guidelines: [
       {
@@ -279,97 +219,6 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
         keywords: ["조선 전기 균등 상속", "돌아가며 제사", "신랑 처가살이", "후기 여성 지위 하락"],
       },
     ],
-    fieldScenes: [
-      {
-        id: "c1-s1",
-        speaker: "본부 기록관 무전",
-        location: "종갓집 대청마루",
-        situation:
-          "책상 위 한문이 가득한 옛 책에 호랑이와 소년 그림이 그려져 있고, 그 위에 한글 글씨가 새로 얹혀 있습니다.",
-        anomalyCue: "이상 개체가 책의 용도를 '관리 시험용 비밀 암호집'으로 바꿔 놓으려 합니다!",
-        prompt: "이 책의 정확한 이름과 나라에서 보급한 목적을 선택해 기록을 보호하세요.",
-        choices: [
-          {
-            id: "a",
-            label: "『삼강행실도』: 백성에게 유교의 도리(임금·부모·부부 모범)를 글과 그림, 한글 풀이로 알리려 만든 책",
-            isCorrect: true,
-            response: "정확합니다! 최루백 일화처럼 모범 이야기를 그림과 한글 풀이로 실어 백성이 쉽게 익히게 했습니다.",
-            knowledgePoint: "『삼강행실도』 = 그림 + 한글 풀이, 유교 도리 보급",
-          },
-          {
-            id: "b",
-            label: "『농사직설』: 백성에게 비의 양을 재는 방법과 호랑이 잡는 법을 알려준 책",
-            isCorrect: false,
-            response: "경보! 『농사직설』은 세종 때 농사법을 정리한 책입니다. 대청마루의 책은 『삼강행실도』입니다.",
-            knowledgePoint: "『농사직설』과 『삼강행실도』를 혼동하면 안 됩니다",
-          },
-          {
-            id: "c",
-            label: "『삼강행실도』: 오직 양반만 읽도록 한문으로만 인쇄해 일반 백성에게는 숨긴 책",
-            isCorrect: false,
-            response: "왜곡 감지! 백성이 이해하기 쉽도록 그림과 한글 뜻풀이를 추가해 널리 보급했습니다.",
-            knowledgePoint: "한글 뜻풀이는 글을 모르는 백성도 실천하게 하려는 뜻입니다",
-          },
-        ],
-      },
-      {
-        id: "c1-s2",
-        speaker: "현장 의뢰인(중년 사내)",
-        location: "종갓집 마당 앞 관청 길목",
-        situation:
-          "한 사람은 궁궐에서 그림을 그리고 있고, 옆 사람은 약 상자를 메고 환자를 치료하러 갑니다.",
-        anomalyCue: "가짜 기록이 두 사람을 '나라 공사에만 동원되는 상민'이나 '높은 영의정 양반'으로 표시하고 있습니다.",
-        prompt: "두 사람의 실제 신분과 직업을 올바르게 판별해 주세요.",
-        choices: [
-          {
-            id: "a",
-            label: "중인 신분의 화원과 의관이며, 전문직을 맡았지만 양반처럼 높은 관직에 오르기는 어려웠다",
-            isCorrect: true,
-            response: "판별 완료! 의관·화원·역관 등은 관청의 전문 기술직인 중인에 속했습니다.",
-            knowledgePoint: "중인 = 의관(치료)·화원(그림)·역관(통역), 고위 관직 제한",
-          },
-          {
-            id: "b",
-            label: "양반 신분으로 과거에 합격해 국역을 면제받고 영의정 자리까지 오를 수 있었다",
-            isCorrect: false,
-            response: "오류! 전문 기술직인 의관·화원·역관은 중인이었으며 높은 관직 진출이 어려웠습니다.",
-            knowledgePoint: "양반은 유교 경전을 공부해 과거를 통해 고위 관리가 되었습니다",
-          },
-          {
-            id: "c",
-            label: "천민 신분으로 양반집에 살면서 허드렛일만 맡았다",
-            isCorrect: false,
-            response: "오류! 양반집 허드렛일은 천민(노비)의 일이며, 의관·화원은 중인입니다.",
-            knowledgePoint: "천민과 중인의 직업을 명확히 구분하세요",
-          },
-        ],
-      },
-      {
-        id: "c1-s3",
-        speaker: "종갓집 노어른",
-        location: "사당 앞",
-        situation:
-          "종갓집의 시간 틈이 흔들리며 '조선 전기에도 큰아들 혼자만 재산을 물려받고 제사를 지냈다'는 문장이 떠오릅니다.",
-        anomalyCue: "조선 전기와 후기의 남녀 지위·상속 기록이 뒤바뀌었습니다!",
-        prompt: "조선 전기 가족 생활의 올바른 모습을 증언해 틈을 닫으세요.",
-        choices: [
-          {
-            id: "a",
-            label: "조선 전기에는 아들과 딸이 똑같이 재산을 물려받고 제사도 돌아가며 지냈으며, 신랑이 신붓집에서 생활하기도 했다",
-            isCorrect: true,
-            response: "시간 왜곡 차단! 조선 전기에는 남녀 지위와 권리가 비교적 동등했으나 후기에 유교 질서가 강화되며 여성 지위가 낮아졌습니다.",
-            knowledgePoint: "조선 전기: 균등 상속·윤회 제사·처가살이 / 후기: 큰아들 중심 변화",
-          },
-          {
-            id: "b",
-            label: "조선 전기에는 여성이 관직에 나갔으나 후기에는 법적으로 천민 신분이 되었다",
-            isCorrect: false,
-            response: "과장된 왜곡입니다! 전기 가정 내 지위가 비교적 동등했던 것이지 여성 전체가 천민이 된 것은 아닙니다.",
-            knowledgePoint: "정확한 교과서 서술을 기억하세요",
-          },
-        ],
-      },
-    ],
     drill: {
       type: "match",
       title: "격리 프로토콜 · 관혼상제와 신분 매칭",
@@ -383,83 +232,7 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
         { id: "m6", left: "천민(노비)", right: "주인과 함께 허드렛일을 하거나 따로 살며 돈·물건을 바침" },
       ],
     },
-    questions: [
-      {
-        id: "q-c1-1",
-        caseId: "case-01",
-        caseCode: "CASE-01",
-        kind: "choice",
-        prompt: "조선에서 나라의 큰 공사에 동원되거나(부역) 군대에 가는 것(군역)을 뜻하며, 양반이 면제받았던 의무는 무엇인가요?",
-        options: ["관례", "국역", "탕평", "조약"],
-        correctIndex: 1,
-        explanation: "국역은 부역과 군역을 뜻하며, 양반은 관리가 되면서 국역을 면제받고 상민이 노동력 의무 대부분을 부담했습니다.",
-      },
-      {
-        id: "q-c1-2",
-        caseId: "case-01",
-        caseCode: "CASE-01",
-        kind: "choice",
-        prompt: "조선 시대 법적 신분 구분과 실제 신분 구분을 바르게 짝지은 것은 어느 것인가요?",
-        options: [
-          "법적: 양반·상민 / 실제: 양인·천인",
-          "법적: 양인·천인 / 실제: 양반·중인·상민·천민",
-          "법적: 신진사대부·노비 / 실제: 양인·천민",
-          "법적: 양반·중인 / 실제: 상민·노비",
-        ],
-        correctIndex: 1,
-        explanation: "조선은 법적으로는 양인과 천인으로 나뉘었지만, 실제 사회에서는 양반·중인·상민·천민 4신분으로 구분했습니다.",
-      },
-      {
-        id: "q-c1-3",
-        caseId: "case-01",
-        caseCode: "CASE-01",
-        kind: "choice",
-        prompt: "다음 중 조선 시대 '중인' 신분에 속하는 직업끼리 묶인 것은 어느 것인가요?",
-        options: [
-          "환자를 치료하는 의관, 궁궐 그림을 그리는 화원, 통역하는 역관",
-          "농사짓는 농민, 고기 잡는 어부, 물건 파는 상인",
-          "성리학을 공부해 과거로 고위 관직에 오른 문신",
-          "양반집에 함께 살며 허드렛일을 하는 노비",
-        ],
-        correctIndex: 0,
-        explanation: "의관·화원·역관처럼 전문 기술직으로 관청 일을 돕던 계층이 중인입니다.",
-      },
-      {
-        id: "q-c1-4",
-        caseId: "case-01",
-        caseCode: "CASE-01",
-        kind: "choice",
-        prompt: "『삼강행실도』에 대한 설명으로 옳지 않은 것은 어느 것인가요?",
-        options: [
-          "임금과 신하, 부모와 자식, 남편과 아내 사이의 모범 이야기를 모았다",
-          "백성이 이해하기 쉽도록 그림으로 내용을 표현했다",
-          "백성이 읽기 쉽도록 한글로 뜻을 풀이한 내용을 추가했다",
-          "조선 후기 서당에서 수학 계산법을 가르치려고 만들었다",
-        ],
-        correctIndex: 3,
-        explanation: "『삼강행실도』는 수학 계산법이 아니라 유교 질서를 백성에게 가르치고 실천하게 하려고 만든 책입니다.",
-      },
-      {
-        id: "q-c1-5",
-        caseId: "case-01",
-        caseCode: "CASE-01",
-        kind: "ox",
-        prompt: "[OX 함정] 조선 전기부터 이미 딸은 재산을 거의 물려받지 못하고 큰아들만 제사를 맡아 지냈다.",
-        options: ["O (그렇다)", "X (아니다)"],
-        correctIndex: 1,
-        explanation: "X! 조선 전기까지는 아들과 딸이 똑같이 재산을 상속받고 제사도 돌아가며 지냈습니다. 조선 후기로 갈수록 유교 질서가 강화되며 여성 지위가 낮아졌습니다.",
-      },
-      {
-        id: "q-c1-6",
-        caseId: "case-01",
-        caseCode: "CASE-01",
-        kind: "choice",
-        prompt: "돌아가신 부모님이나 조상에게 제사를 지내는 유교의 예절을 무엇이라고 하나요?",
-        options: ["관례", "혼례", "상례", "제례"],
-        correctIndex: 3,
-        explanation: "관례는 성인식, 혼례는 결혼, 상례는 장례, 제례는 조상에게 제사를 지내는 예절입니다.",
-      },
-    ],
+    questions: getQuestionsForCase("case-01"),
     archiveCards: [
       {
         id: "ac-1-1",
@@ -506,6 +279,44 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
     entityName: "시간과 문자가 뒤엉킨 서고의 틈",
     briefing:
       "집현전 서고 안에서 시계 그림자가 거꾸로 돌고, 책의 글자가 사라지고 있습니다. 1443년 훈민정음과 세종 시대의 과학 기구·편찬 서적 기록을 정확히 짝지어 봉인하세요.",
+    entryBrief:
+      "경복궁 집현전 정문 앞에서 백지화되려는 서문 두루마리가 바람에 날리고 있습니다. 훈민정음 창제와 집현전의 비밀을 풀어 서고에 진입하세요.",
+    entityBrief:
+      "서고 중앙에 '시간과 문자가 뒤엉킨 서고의 틈'이 열리며 측우기·앙부일구·혼천의가 뒤섞이고 있습니다. 과학 기구 함을 열어 개체를 제압하세요.",
+    rescueBrief:
+      "어둠에 잠긴 편찬실 안쪽에 실종된 학예사와 관측병들이 갇혀 있습니다. 『농사직설』·『향약집성방』·『칠정산』 편찬함으로 실종자들을 구출하세요.",
+    fixedItems: [
+      {
+        id: "item-c2-entry",
+        caseId: "case-02",
+        stage: "entry",
+        name: "1443 『훈민정음』 해례본",
+        pageRef: "74~75쪽",
+        roleLabel: "진입 장비",
+        lore: "스물여덟 자 창제 목적·원리·사용법과 『용비어천가』 맥락이 담긴 서책",
+        examCore: "1443년 창제 · '백성을 가르치는 바른 소리'(문자+책 이름) · 소리대로 표기",
+      },
+      {
+        id: "item-c2-entity",
+        caseId: "case-02",
+        stage: "entity",
+        name: "앙부일구·측우기·혼천의 기구함",
+        pageRef: "76~77쪽",
+        roleLabel: "개체 격리",
+        lore: "길목 해시계·강우량 측정기·천체 관측기의 정밀 설계도가 들어 있는 상자",
+        examCore: "앙부일구(동물 그림 해시계)·측우기(강우량)·혼천의(해·달·별 위치)",
+      },
+      {
+        id: "item-c2-rescue",
+        caseId: "case-02",
+        stage: "rescue",
+        name: "『농사직설』·『향약집성방』·『칠정산』 편찬함",
+        pageRef: "76~77쪽",
+        roleLabel: "구조 부적",
+        lore: "우리 땅에 맞는 농사·약재·달력 계산법이 모두 정리된 집현전 목판 상자",
+        examCore: "농사직설(농민 경험)·향약집성방(우리 약재)·칠정산(한양 기준 역법)",
+      },
+    ],
     sealName: "집현전 발명 인장",
     guidelines: [
       {
@@ -546,65 +357,6 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
         ],
       },
     ],
-    fieldScenes: [
-      {
-        id: "c2-s1",
-        speaker: "집현전 야간 당직 학자",
-        location: "경복궁 앞 길목 돌받침대",
-        situation:
-          "길가 가마솥 모양 해시계 안쪽에 열두 띠 동물 그림이 빛나더니 갑자기 글씨 없는 빈 원판으로 변하려 합니다.",
-        anomalyCue: "이상 개체가 백성들이 시간을 보지 못하게 앙부일구의 장치 원리를 지우고 있습니다!",
-        prompt: "길목에 앙부일구를 세우고 동물 그림을 새긴 이유를 정확히 답하세요.",
-        choices: [
-          {
-            id: "a",
-            label: "해의 그림자로 시각을 알 수 있게 하고, 글을 모르는 백성도 시각을 쉽게 읽을 수 있게 동물 그림으로 표현했다",
-            isCorrect: true,
-            response: "정답입니다! 사람 왕래가 잦은 길목에 두고 동물 그림을 넣어 백성 누구나 시계를 보게 했습니다.",
-            knowledgePoint: "앙부일구 = 해 그림자 시계 + 길목 설치 + 글 모르는 백성 배려 동물 그림",
-          },
-          {
-            id: "b",
-            label: "비가 내린 양을 재기 위해 궁궐 안에서만 양반들이 몰래 사용했다",
-            isCorrect: false,
-            response: "함정 발동! 비의 양을 잰 것은 '측우기'이며, 앙부일구는 누구나 보도록 길목에 세운 해시계입니다.",
-            knowledgePoint: "측우기(강우량) vs 앙부일구(해시계)를 구분하세요",
-          },
-        ],
-      },
-      {
-        id: "c2-s2",
-        speaker: "농민과 관리",
-        location: "집현전 서적 편찬실",
-        situation:
-          "한 관리가 밭일하는 농민 옆에서 농사 경험을 받아 적고 있습니다. 옆 책상에는 한양 기준 달력과 약재 책이 놓여 있습니다.",
-        anomalyCue: "서적 세 권의 제목표가 바닥에 떨어져 서로 바뀌었습니다!",
-        prompt: "지금 농민의 경험을 직접 듣고 조선 땅과 날씨에 맞게 정리하고 있는 책은 무엇인가요?",
-        choices: [
-          {
-            id: "a",
-            label: "『농사직설』",
-            isCorrect: true,
-            response: "맞습니다! 각 도 관리가 농민의 실제 경험을 채록해 펴낸 조선 맞춤형 농서입니다.",
-            knowledgePoint: "『농사직설』 = 농민 경험 + 조선 땅·날씨 맞춤 농사법",
-          },
-          {
-            id: "b",
-            label: "『향약집성방』",
-            isCorrect: false,
-            response: "틀렸습니다! 『향약집성방』은 조선 땅에서 나는 약재 정보를 정리한 책입니다.",
-            knowledgePoint: "약재 = 『향약집성방』, 농사 = 『농사직설』",
-          },
-          {
-            id: "c",
-            label: "『칠정산』",
-            isCorrect: false,
-            response: "틀렸습니다! 『칠정산』은 한양 기준으로 만든 조선의 역법(천문·달력 계산법)입니다.",
-            knowledgePoint: "한양 기준 역법 = 『칠정산』",
-          },
-        ],
-      },
-    ],
     drill: {
       type: "match",
       title: "격리 프로토콜 · 세종 시대 문물 6대 유물 감별",
@@ -618,79 +370,7 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
         { id: "k6", left: "『용비어천가』", right: "훈민정음으로 지어 조선 왕조 건국이 하늘의 뜻임을 찬양" },
       ],
     },
-    questions: [
-      {
-        id: "q-c2-1",
-        caseId: "case-02",
-        caseCode: "CASE-02",
-        kind: "choice",
-        prompt: "1443년 세종이 창제한 '훈민정음'에 대한 설명으로 알맞지 않은 것은?",
-        options: [
-          "'백성을 가르치는 바른 소리'라는 뜻이다",
-          "문자 이름이자 한글 창제 배경·설명을 담은 책 이름이기도 하다",
-          "과학적인 원리를 바탕으로 모든 말을 소리대로 쓸 수 있다",
-          "한자보다 어려워서 학자들만 집현전 안에서 몰래 사용했다",
-        ],
-        correctIndex: 3,
-        explanation: "훈민정음은 누구나 쉽게 배워 일상생활의 일기·편지·정책 전달 등에 널리 활용되었습니다.",
-      },
-      {
-        id: "q-c2-2",
-        caseId: "case-02",
-        caseCode: "CASE-02",
-        kind: "choice",
-        prompt: "다음 서문의 내용을 바탕으로 세종이 훈민정음을 만든 까닭으로 가장 알맞은 것은?",
-        sourceQuote: "우리나라 말이 중국과 달라 한자와 서로 통하지 아니하므로... 새로 스물여덟 자를 만들었으니, 백성으로 하여금 쉽게 익혀 날마다 쓰기 편안하게 할 따름이다.",
-        options: [
-          "중국과 교류를 끊고 무역 이익을 독점하기 위해",
-          "한자가 어려워 뜻을 제대로 표현하지 못하는 백성이 쉽게 익혀 편하게 쓰도록 하기 위해",
-          "양반과 상민의 신분 차이를 더욱 크게 벌리기 위해",
-          "수원 화성 건설에 필요한 거중기 설계도를 쓰기 위해",
-        ],
-        correctIndex: 1,
-        explanation: "한자 학습이 어려운 대다수 백성이 자기 생각을 쉽게 글로 표현하고 일상에 편히 쓰도록 창제했습니다.",
-      },
-      {
-        id: "q-c2-3",
-        caseId: "case-02",
-        caseCode: "CASE-02",
-        kind: "choice",
-        prompt: "세종 때 편찬된 책 가운데 '한양을 기준으로 조선의 실정에 맞게 만든 역법(시간·계절 계산법)'은 무엇인가요?",
-        options: ["『칠정산』", "『농사직설』", "『향약집성방』", "『용비어천가』"],
-        correctIndex: 0,
-        explanation: "『칠정산』은 외국 사례를 연구·비교해 한양 기준으로 조선 실정에 맞게 만든 역법입니다.",
-      },
-      {
-        id: "q-c2-4",
-        caseId: "case-02",
-        caseCode: "CASE-02",
-        kind: "choice",
-        prompt: "조선 전기 학문을 연구하기 위해 설치한 기관으로, 세종이 학자와 뛰어난 기술자를 모아 과학 기구와 서적을 만들도록 한 곳은?",
-        options: ["규장각", "집현전", "우정총국", "독립 협회"],
-        correctIndex: 1,
-        explanation: "집현전은 세종 등 조선 전기에 학문을 연구하기 위해 설치한 기관입니다. (규장각은 조선 후기 정조가 설치!)",
-      },
-      {
-        id: "q-c2-5",
-        caseId: "case-02",
-        caseCode: "CASE-02",
-        kind: "ox",
-        prompt: "[OX 함정] 『향약집성방』은 중국의 약재 책만을 번역하여 중국에서 약을 사 오기 위해 만든 책이다.",
-        options: ["O (그렇다)", "X (아니다)"],
-        correctIndex: 1,
-        explanation: "X! 『향약집성방』은 조선의 땅에서 나는 약재 정보를 정리해 중국 책에 의지하지 않고 우리 약재를 활용할 수 있게 만든 책입니다.",
-      },
-      {
-        id: "q-c2-6",
-        caseId: "case-02",
-        caseCode: "CASE-02",
-        kind: "choice",
-        prompt: "해와 달, 별의 위치를 측정하는 데 사용한 세종 시대의 과학 기구는 무엇인가요?",
-        options: ["측우기", "앙부일구", "혼천의", "거중기"],
-        correctIndex: 2,
-        explanation: "혼천의 = 해·달·별의 위치 측정 / 측우기 = 강우량 / 앙부일구 = 해시계 / 거중기 = 정조 수원 화성 건설 기구입니다.",
-      },
-    ],
+    questions: getQuestionsForCase("case-02"),
     archiveCards: [
       {
         id: "ac-2-1",
@@ -729,6 +409,44 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
     entityName: "전란의 연기 속 뒤엉킨 시간선",
     briefing:
       "1592년 임진왜란과 1636년 병자호란의 전선이 하나의 안개 속에 겹쳐졌습니다. 의병·수군·외교 선택과 삼전도비 기록을 복원해 전란의 순서를 바로잡으세요.",
+    entryBrief:
+      "부산진 성곽 앞에 조총을 든 왜군 환영이 몰려옵니다. 1592년 임진왜란의 배경과 의병·수군의 반격 기록을 통과해 전선 내부로 들어가세요.",
+    entityBrief:
+      "남한산성과 압록강 사이 허공에 명·후금(청)·광해군·인조의 외교 갈등 개체가 휘몰아칩니다. 외교 기록서를 펼쳐 혼란을 잠재우고 전란 순서를 복원하세요.",
+    rescueBrief:
+      "전선 뒤편 성채에 두 전쟁의 연도와 한양 도읍·신진사대부 지식이 뒤섞여 갇힌 탐사자들이 도움을 기다립니다. 삼전도비 탁본 부적으로 전원 구출하세요.",
+    fixedItems: [
+      {
+        id: "item-c3-entry",
+        caseId: "case-03",
+        stage: "entry",
+        name: "곽재우 의병 깃발 & 이순신 거북선",
+        pageRef: "78~79쪽",
+        roleLabel: "진입 장비",
+        lore: "백성이 스스로 조직한 의병과 남해안을 지킨 거북선·화포의 기록",
+        examCore: "1592 임진왜란 · 조총 · 의병(지형/전 신분) · 수군(거북선·화포) · 정유재란",
+      },
+      {
+        id: "item-c3-entity",
+        caseId: "case-03",
+        stage: "entity",
+        name: "광해군 중립 외교서 & 인조 친명 교지",
+        pageRef: "80쪽",
+        roleLabel: "개체 격리",
+        lore: "명과 후금 사이의 균형 외교와 인조의 친명배금 선택이 비교된 외교 문서",
+        examCore: "광해군(중립) vs 인조(명 의리) → 정묘호란(형제 관계) · 신진사대부 한양 도읍",
+      },
+      {
+        id: "item-c3-rescue",
+        caseId: "case-03",
+        stage: "rescue",
+        name: "1636 남한산성·삼전도비 탁본",
+        pageRef: "80~81쪽",
+        roleLabel: "구조 부적",
+        lore: "후금이 청으로 바뀌어 침략한 병자호란과 송파구 삼전도비의 아픈 역사 기록",
+        examCore: "청(임금·신하 요구 거절) → 1636 병자호란(남한산성 항복) · 청 태종 삼전도비",
+      },
+    ],
     sealName: "호국 결단의 인장",
     guidelines: [
       {
@@ -769,58 +487,6 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
         keywords: ["신진사대부", "한양 도읍", "신분", "혼천의", "임진왜란·병자호란"],
       },
     ],
-    fieldScenes: [
-      {
-        id: "c3-s1",
-        speaker: "의병 연락병",
-        location: "경상도 의병 진영",
-        situation:
-          "말을 탄 붉은 옷의 장수 동상 앞에서 이상현상 안개가 '의병은 나라에서 월급 받고 뽑은 정규 군대였다'고 속삭입니다.",
-        anomalyCue: "의병의 정체와 승리 비결이 가짜 정보로 덮이고 있습니다!",
-        prompt: "곽재우와 의병에 관한 정확한 보고서를 본부에 전송하세요.",
-        choices: [
-          {
-            id: "a",
-            label: "의병은 외적을 물리치려 백성이 스스로 조직한 군대이며, 양반부터 노비까지 참여해 자기 고장 지형을 잘 알아 승리했다",
-            isCorrect: true,
-            response: "전송 완료! 신분을 넘어 고장과 나라를 지키려 모였고, 지형을 잘 아는 이점을 살렸습니다.",
-            knowledgePoint: "의병 = 백성이 스스로 조직 + 양반~노비 참여 + 고장 지형 숙지",
-          },
-          {
-            id: "b",
-            label: "의병은 양반만 참여할 수 있었고 주로 남해안 바다에서 거북선을 타고 싸웠다",
-            isCorrect: false,
-            response: "경보! 바다에서 거북선으로 활약한 쪽은 이순신이 이끄는 수군이며, 의병에는 노비까지 다양한 신분이 참여했습니다.",
-            knowledgePoint: "육지(곽재우 의병) vs 바다(이순신 수군)",
-          },
-        ],
-      },
-      {
-        id: "c3-s2",
-        speaker: "남한산성 기록 서기",
-        location: "송파구 삼전도 앞",
-        situation:
-          "거북 받침돌 위의 커다란 비석 앞에서 시간 요원이 혼란스러워하고 있습니다. '이 비석은 임진왜란 승리를 기념해 선조가 세운 비석인가요?'",
-        anomalyCue: "삼전도비의 건립 주체와 사건을 착각하면 시간선이 붕괴합니다!",
-        prompt: "삼전도비가 세워진 진짜 이유를 밝혀 주세요.",
-        choices: [
-          {
-            id: "a",
-            label: "병자호란 때 남한산성으로 피란한 인조가 청에 항복하자, 청 태종이 자신의 승리를 기리려고 세운 비석이다",
-            isCorrect: true,
-            response: "정확합니다! 후금이 청으로 이름을 바꾸고 임금·신하 관계를 요구하며 쳐들어온 병자호란의 아픈 기록입니다.",
-            knowledgePoint: "삼전도비 = 청 태종이 병자호란 승리(인조 항복)를 기려 세운 비석",
-          },
-          {
-            id: "b",
-            label: "정묘호란 때 광해군이 후금과 형제 관계를 맺고 평화를 기념하려고 세운 비석이다",
-            isCorrect: false,
-            response: "오류! 정묘호란·병자호란은 광해군이 아니라 인조 시기에 일어난 사건입니다.",
-            knowledgePoint: "광해군(중립 외교) vs 인조(정묘호란·병자호란)",
-          },
-        ],
-      },
-    ],
     drill: {
       type: "order",
       title: "격리 프로토콜 · 두 차례 전란 타임라인 복원",
@@ -858,88 +524,7 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
         },
       ],
     },
-    questions: [
-      {
-        id: "q-c3-1",
-        caseId: "case-03",
-        caseCode: "CASE-03",
-        kind: "choice",
-        prompt: "1592년 임진왜란 당시 일본군이 조선을 침략하면서 내세운 구실은 무엇인가요?",
-        options: [
-          "조선과 자유 무역을 하려고 항구를 열라",
-          "명을 정벌하러 가는 데 길을 빌려 달라",
-          "청과 맺은 형제 관계를 끊고 신하가 되라",
-          "조선의 훈민정음을 일본에 전수해 달라",
-        ],
-        correctIndex: 1,
-        explanation: "도요토미 히데요시는 1592년 명을 정벌하러 가는 데 길을 빌려 달라는 구실로 조선을 침략했습니다.",
-      },
-      {
-        id: "q-c3-2",
-        caseId: "case-03",
-        caseCode: "CASE-03",
-        kind: "choice",
-        prompt: "임진왜란에서 조선이 불리한 전세를 뒤집는 데 활약한 인물과 특징으로 옳은 것은?",
-        options: [
-          "곽재우의 수군이 남해안에서 거북선과 조총으로 싸웠다",
-          "이순신의 의병이 산골 지형을 이용해 일본군을 막았다",
-          "곽재우 등의 의병은 양반부터 노비까지 참여해 자기 고장 지형을 살려 승리했다",
-          "선조가 남한산성으로 피란해 끝까지 청군에 저항했다",
-        ],
-        correctIndex: 2,
-        explanation: "곽재우 등은 육지 의병, 이순신은 남해안 수군(거북선·화포)에서 활약했습니다.",
-      },
-      {
-        id: "q-c3-3",
-        caseId: "case-03",
-        caseCode: "CASE-03",
-        kind: "choice",
-        prompt: "명과 후금 사이에서 어느 한쪽에도 치우치지 않는 외교를 펼치려 했으나, 명과의 의리를 중시한 세력에게 쫓겨난 왕은?",
-        options: ["선조", "광해군", "인조", "영조"],
-        correctIndex: 1,
-        explanation: "광해군은 명과 후금 사이에서 균형 외교를 폈으나, 인조와 서인 세력이 명과의 의리를 내세워 광해군을 몰아냈습니다.",
-      },
-      {
-        id: "q-c3-4",
-        caseId: "case-03",
-        caseCode: "CASE-03",
-        kind: "choice",
-        prompt: "정묘호란과 1636년 병자호란에서 후금(청)이 조선에 요구한 관계 변화를 바르게 연결한 것은?",
-        options: [
-          "정묘호란: 임금·신하 관계 → 병자호란: 친구 관계",
-          "정묘호란: 형제 관계 → 병자호란: 임금과 신하의 관계",
-          "정묘호란: 개항 요구 → 병자호란: 철도 부설 요구",
-          "정묘호란: 조공 중단 → 병자호란: 형제 관계",
-        ],
-        correctIndex: 1,
-        explanation: "후금은 정묘호란 때 형제 관계를 맺고 물러났고, 나라 이름을 청으로 바꾼 뒤 임금·신하 관계를 요구하며 1636년 병자호란을 일으켰습니다.",
-      },
-      {
-        id: "q-c3-5",
-        caseId: "case-03",
-        caseCode: "CASE-03",
-        kind: "ox",
-        prompt: "[OX 함정] 성리학을 공부한 신진사대부는 이성계와 함께 조선을 세우고 수원 화성으로 도읍을 옮겼다.",
-        options: ["O (그렇다)", "X (아니다)"],
-        correctIndex: 1,
-        explanation: "X! 도읍을 옮긴 곳은 '한양'입니다. 수원 화성은 조선 후기 정조가 건설했습니다.",
-      },
-      {
-        id: "q-c3-6",
-        caseId: "case-03",
-        caseCode: "CASE-03",
-        kind: "choice",
-        prompt: "서울 송파구에 있는 '삼전도비'는 누가 어떤 일을 기리기 위해 세운 비석인가요?",
-        options: [
-          "도요토미 히데요시가 부산진 전투를 기려 세움",
-          "청 태종이 인조의 항복을 받은 뒤 자신의 승리를 기려 세움",
-          "영조가 붕당 싸움을 끝내려고 세움",
-          "이순신이 거북선 완성을 기념해 세움",
-        ],
-        correctIndex: 1,
-        explanation: "삼전도비는 1636년 병자호란에서 청 태종이 인조의 항복을 받은 후 승리를 기리기 위해 세운 비석입니다.",
-      },
-    ],
+    questions: getQuestionsForCase("case-03"),
     archiveCards: [
       {
         id: "ac-3-1",
@@ -978,6 +563,44 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
     entityName: "탕평의 교지와 접힌 대동여지도",
     briefing:
       "87쪽 하단 OX 함정처럼 '영조가 수원 화성을 건설했다'는 왜곡 파동이 번지고 있습니다! 영조와 정조의 개혁 업적, 실학자의 두 주장, 『대동여지도』와 연행사 기록을 정밀 분리하세요.",
+    entryBrief:
+      "개항장 길목 안내판 너머 규장각 정문이 보입니다. 붕당의 혼란과 영조의 탕평비(1742), 규장각·서얼 문제를 통과해 성안으로 진입하세요.",
+    entityBrief:
+      "팔달문 위에서 '영조가 수원 화성을 세웠다'는 왜곡 개체가 성벽을 흔듭니다. 정조의 개혁 아이템을 가동하고 영조 vs 정조 업적을 정확히 분리하세요.",
+    rescueBrief:
+      "실학 자료관과 지도실 안에 연행사·실학 사료가 뒤섞여 길을 잃은 학예사와 학생들이 갇혀 있습니다. 『대동여지도』와 연행사 아이템으로 모두 구조하세요.",
+    fixedItems: [
+      {
+        id: "item-c4-entry",
+        caseId: "case-04",
+        stage: "entry",
+        name: "영조 1742 탕평비 탁본",
+        pageRef: "84쪽",
+        roleLabel: "진입 장비",
+        lore: "붕당 대립을 줄이려 골고루 인재를 뽑은 영조의 탕평비 원문 탁본",
+        examCore: "붕당 갈등 → 영조 탕평책 · 1742 탕평비 · 세금/가혹한 형벌 완화",
+      },
+      {
+        id: "item-c4-entity",
+        caseId: "case-04",
+        stage: "entity",
+        name: "정조 규장각 인장 & 1796 수원 화성 거중기",
+        pageRef: "85쪽",
+        roleLabel: "개체 격리",
+        lore: "규장각·호위군·수원 화성·서얼 차별 완화까지 정조의 개혁이 새겨진 설계 인장",
+        examCore: "정조 = 규장각 · 1796 수원 화성(정치/군사/상업 · 거중기) · 서얼/노비/상업 개선",
+      },
+      {
+        id: "item-c4-rescue",
+        caseId: "case-04",
+        stage: "rescue",
+        name: "실학 『대동여지도』 & 연행사 자명종",
+        pageRef: "86~87쪽",
+        roleLabel: "구조 부적",
+        lore: "농업/상공업 실학 사상과 접이식 조선 전체 지도, 연경 사신 기록이 담긴 상자",
+        examCore: "농업 실학(토지 개혁) vs 상공업(청 문물 수용) · 『대동여지도』 · 연행사(연경·자명종)",
+      },
+    ],
     sealName: "개혁과 실학의 인장",
     guidelines: [
       {
@@ -1009,58 +632,6 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
         title: "우리 역사·지리 연구 『대동여지도』 & 연행사",
         body: "일부 학자들은 중국을 세계의 중심으로 여기던 생각에서 벗어나 우리 역사·언어·천문학·지리를 연구했고, 산맥·하천·도로가 자세히 표현되고 지도첩을 펼쳐 이어 붙이면 조선 전체 지도가 되는 『대동여지도』가 만들어졌습니다. ★연행사는 병자호란 이후 청 수도 연경(베이징)에 매년 보낸 사신으로, 『연행도』에 남은 연경 시장 등을 거쳐 세계지도·과학 서적·자명종을 조선에 소개했습니다.",
         keywords: ["대동여지도(산맥·하천·도로·접이식)", "연행사(청 수도 연경 사신)", "세계지도·자명종"],
-      },
-    ],
-    fieldScenes: [
-      {
-        id: "c4-s1",
-        speaker: "수원 화성 성곽 감리관",
-        location: "수원 화성 팔달문 앞",
-        situation:
-          "거중기 도면 위에 누군가 붉은 먹으로 '1742년 영조 임금님 명으로 건설'이라고 써 놓아 성벽 돌이 흔들리고 있습니다!",
-        anomalyCue: "교과서 87쪽 하단 OX 함정과 똑같은 왜곡 개체가 나타났습니다!",
-        prompt: "수원 화성을 세운 왕과 건설 목적·기술을 올바르게 정정하세요.",
-        choices: [
-          {
-            id: "a",
-            label: "정조가 정치·군사·상업 기능을 갖춘 도시를 만들려 건설했고, 거중기 같은 과학 기술로 공사 시간을 크게 단축했다(1796년 완공)",
-            isCorrect: true,
-            response: "왜곡 제압 완료! 영조는 1742년 탕평비, 정조는 규장각과 1796년 수원 화성(거중기)입니다.",
-            knowledgePoint: "영조(탕평비) ≠ 정조(규장각·수원 화성·거중기·서얼 차별 완화)",
-          },
-          {
-            id: "b",
-            label: "영조가 붕당 싸움을 멈추려고 백성들을 모두 수원으로 이주시키며 건설했다",
-            isCorrect: false,
-            response: "함정 발동! 영조는 1742년 서울에 탕평비를 세웠고, 수원 화성은 정조의 개혁 사업입니다.",
-            knowledgePoint: "영조와 정조의 업적을 절대 섞지 마세요",
-          },
-        ],
-      },
-      {
-        id: "c4-s2",
-        speaker: "연경(베이징) 거리에서 돌아온 연행사",
-        location: "조선 후기 실학 토론회",
-        situation:
-          "한쪽에서는 '토지 제도를 개혁해야 한다'고 말하고, 다른 쪽에서는 자명종과 세계지도를 펼치며 '상공업과 청 문물을 받아들이자'고 외칩니다.",
-        anomalyCue: "두 학자의 주장이 뒤섞여 한 사람이 서로 모순된 말을 하고 있습니다.",
-        prompt: "상공업에 관심을 둔 실학자와 연행사의 역할을 바르게 정리하세요.",
-        choices: [
-          {
-            id: "a",
-            label: "상공업 중심 실학자는 청과의 교류로 발달한 기술·문물을 수용하자고 주장했고, 청 수도 연경에 매년 간 연행사는 세계지도·과학 서적·자명종을 전했다",
-            isCorrect: true,
-            response: "정확합니다! 농업 중심(토지 제도 개혁)과 상공업 중심(청 문물 수용)의 차이를 명확히 가렸습니다.",
-            knowledgePoint: "농업 실학 = 토지 개혁 / 상공업 실학 = 상공업·청 문물 수용 / 연행사 = 연경 파견 사신",
-          },
-          {
-            id: "b",
-            label: "상공업 중심 실학자는 청과 교류를 끊고 농업 토지 제도만 고수해야 한다고 주장했다",
-            isCorrect: false,
-            response: "정반대입니다! 토지 제도 개혁은 농업에 관심 둔 실학자의 주장입니다.",
-            knowledgePoint: "농업 실학(토지 개혁) vs 상공업 실학(상공업·청 문물 수용)",
-          },
-        ],
       },
     ],
     drill: {
@@ -1110,73 +681,7 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
         },
       ],
     },
-    questions: [
-      {
-        id: "q-c4-1",
-        caseId: "case-04",
-        caseCode: "CASE-04",
-        kind: "ox",
-        prompt: "[교과서 87쪽 OX] 영조는 수원 화성을 건설하여 개혁 정치를 펼치고자 하였다.",
-        options: ["O (그렇다)", "X (아니다)"],
-        correctIndex: 1,
-        explanation: "X! 수원 화성(1796)을 건설해 정치·군사·상업 도시를 만들고자 한 임금은 정조입니다. 영조는 1742년 탕평비를 세웠습니다.",
-      },
-      {
-        id: "q-c4-2",
-        caseId: "case-04",
-        caseCode: "CASE-04",
-        kind: "choice",
-        prompt: "정조가 설치해 젊고 유능한 관리를 길러 내고 나라의 중요한 일을 논의하던 왕실 도서관 겸 연구 기관은?",
-        options: ["집현전", "규장각", "독립 협회", "우정총국"],
-        correctIndex: 1,
-        explanation: "규장각은 정조가 설치한 왕실 도서관이자 정책·학문 연구 기관입니다.",
-      },
-      {
-        id: "q-c4-3",
-        caseId: "case-04",
-        caseCode: "CASE-04",
-        kind: "choice",
-        prompt: "수원 화성 건설 당시 공사 시간을 크게 단축하는 데 활용된 과학 기술 기구는 무엇인가요?",
-        options: ["혼천의", "거중기", "측우기", "앙부일구"],
-        correctIndex: 1,
-        explanation: "거중기는 무거운 돌을 쉽게 들어 올리는 기구로 수원 화성 공사 기간을 크게 줄였습니다.",
-      },
-      {
-        id: "q-c4-4",
-        caseId: "case-04",
-        caseCode: "CASE-04",
-        kind: "choice",
-        prompt: "조선 후기 실학에 대한 설명으로 옳은 것은 어느 것인가요?",
-        options: [
-          "붕당 갈등에 빠져 현실 백성 문제를 외면한 성리학 이론이다",
-          "농업에 관심 둔 학자는 청의 상공업 기술만 수입하자고 했다",
-          "현실 문제에 관심을 두고 토지 제도 개혁이나 상공업·청 문물 수용을 주장했다",
-          "중국을 세계의 중심으로만 여기며 우리 지리·역사 연구를 금지했다",
-        ],
-        correctIndex: 2,
-        explanation: "실학은 현실 문제 개혁 학문으로 농업파(토지 개혁), 상공업파(상공업·청 문물 수용), 국학·지리 연구(『대동여지도』 등)로 이어졌습니다.",
-      },
-      {
-        id: "q-c4-5",
-        caseId: "case-04",
-        caseCode: "CASE-04",
-        kind: "choice",
-        prompt: "산맥·하천·도로 등이 자세히 표현되어 있고 지도첩을 펼쳐 이어 붙이면 조선 전체 지도가 되는 조선 후기 지도는?",
-        options: ["『연행도』", "『대동여지도』", "『삼강행실도』", "『부산진 순절도』"],
-        correctIndex: 1,
-        explanation: "『대동여지도』는 조선 후기 산맥·하천·도로가 상세하고 지도첩을 펼쳐 붙이면 조선 전체 지도가 됩니다.",
-      },
-      {
-        id: "q-c4-6",
-        caseId: "case-04",
-        caseCode: "CASE-04",
-        kind: "choice",
-        prompt: "병자호란 이후 청의 수도 연경(베이징)으로 매년 파견되어 세계지도·과학 서적·자명종 등 문물을 조선에 소개한 사신은?",
-        options: ["의병", "연행사", "서얼", "전기수"],
-        correctIndex: 1,
-        explanation: "연행사는 조선 후기 청의 수도 연경으로 보낸 사신으로 청과 서양 문물을 접해 조선에 전했습니다.",
-      },
-    ],
+    questions: getQuestionsForCase("case-04"),
     archiveCards: [
       {
         id: "ac-4-1",
@@ -1207,6 +712,44 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
     entityName: "이름 비어 있는 관직첩의 속삭임",
     briefing:
       "모내기법과 장시로 활기차진 조선 후기 장터에서 '한글 소설은 양반만 읽었다'는 거짓 소문이 퍼지고 있습니다! 공명첩, 가족 제도 변화, 5대 서민 문화를 바로잡으세요.",
+    entryBrief:
+      "사람들로 붐비는 조선 후기 장터길 입구입니다. 모내기법(『경직도』)과 담배·인삼 상품 작물, 장시의 경제 변화를 확인하고 안으로 진입하세요.",
+    entityBrief:
+      "장터 한복판에 이름 빈 공명첩이 떠오르며 신분 질서와 가족 제도를 뒤섞습니다. 조선 전기 vs 후기 변화를 가르고 서민 문화 왜곡 개체를 막아 내세요.",
+    rescueBrief:
+      "세책점과 화첩 방 안에 전기수·도슨트·학생들이 갇혀 있습니다. 탈놀이·한글 소설·판소리·풍속화·민화 부적으로 실종자들을 모두 구출하세요.",
+    fixedItems: [
+      {
+        id: "item-c5-entry",
+        caseId: "case-05",
+        stage: "entry",
+        name: "모내기법 『경직도』 & 상품 작물 장부",
+        pageRef: "88쪽",
+        roleLabel: "진입 장비",
+        lore: "모판 이앙법으로 늘어난 수확량과 담배·인삼·장시 교역이 적힌 장부",
+        examCore: "모내기법(수확량 증가) · 상품 작물(담배·인삼) · 전국 장시 발달",
+      },
+      {
+        id: "item-c5-entity",
+        caseId: "case-05",
+        stage: "entity",
+        name: "이름 빈 공명첩 & 조선 후기 제사 축문",
+        pageRef: "89쪽",
+        roleLabel: "개체 격리",
+        lore: "신분제 동요를 보여 주는 관직 임명장과 큰아들 중심 상속·제사 기록",
+        examCore: "공명첩(재정 보충·이름 빈 임명장) · 몰락 양반 · 후기 큰아들 중심·양자",
+      },
+      {
+        id: "item-c5-rescue",
+        caseId: "case-05",
+        stage: "rescue",
+        name: "전기수·세책점 한글 소설 & 풍속화·민화 화첩",
+        pageRef: "90~91쪽",
+        roleLabel: "구조 부적",
+        lore: "서당 교육과 경제 여유로 꽃핀 5대 서민 문화가 모두 수록된 화첩",
+        examCore: "탈놀이·한글 소설(전기수·세책점)·판소리(양반+서민)·풍속화(씨름)·민화(호랑이와 까치)",
+      },
+    ],
     sealName: "장터와 서민 문화 인장",
     guidelines: [
       {
@@ -1232,58 +775,6 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
         title: "서민 문화 발달 배경과 5대 문화(전기수·세책점 필수!)",
         body: "★서민은 벼슬이 없거나 신분이 높지 않은 일반 사람입니다. 농업·상공업 발달로 경제적 여유가 생기고 서당 교육이 확산되며 서민 의식 수준이 높아져 서민 문화가 발달했습니다. ① 탈놀이(탈 쓰고 연극·춤, 사람 모이는 곳 공연) ② 한글 소설(『홍길동전』『춘향전』『흥부전』, 돈 받고 책 읽어 주는 '전기수', 돈 받고 책 빌려주는 가게 '세책점') ③ 판소리(소리꾼+북장단, 서민과 양반 모두 즐김) ④ 풍속화(생활 모습 묘사, 김홍도 『씨름』) ⑤ 민화(작가 미상 대부분, 서민 취향·소망, 『호랑이와 까치』).",
         keywords: ["서당 교육 확산", "전기수·세책점", "탈놀이·판소리", "풍속화(씨름)·민화(호랑이와 까치)"],
-      },
-    ],
-    fieldScenes: [
-      {
-        id: "c5-s1",
-        speaker: "장터 책방 주인",
-        location: "조선 후기 장터 세책점 앞",
-        situation:
-          "구경꾼들이 둘러앉아 책을 읽어 주는 사람의 이야기를 들으려는데, 이상 개체가 '한글 소설은 양반들 사이에서만 비밀리에 유행했다'고 현판을 바꿔 걸었습니다!",
-        anomalyCue: "교과서 91쪽 하단 OX 함정과 똑같은 왜곡입니다!",
-        prompt: "조선 후기 한글 소설을 읽고 들려주던 실제 풍경을 설명해 현판을 고치세요.",
-        choices: [
-          {
-            id: "a",
-            label: "『홍길동전』『춘향전』『흥부전』 등 한글 소설이 서민에게 널리 보급되어 돈 받고 읽어 주는 '전기수'와 책 빌려주는 '세책점'이 많이 생겼다",
-            isCorrect: true,
-            response: "정답입니다! 경제적 여유와 서당 교육 확산으로 일반 백성도 문화에 관심을 갖게 된 대표적 서민 문화입니다.",
-            knowledgePoint: "한글 소설(서민 널리 유행) + 전기수(읽어 주는 직업) + 세책점(대여 가게)",
-          },
-          {
-            id: "b",
-            label: "한문으로만 쓰인 소설이어서 오직 과거 급제한 양반만 세책점에서 빌려 읽었다",
-            isCorrect: false,
-            response: "왜곡입니다! 누구나 읽기 쉬운 한글로 지어져 서민들 사이에서 크게 유행했습니다.",
-            knowledgePoint: "한글 소설·탈놀이·판소리·민화는 조선 후기 서민 문화의 꽃입니다",
-          },
-        ],
-      },
-      {
-        id: "c5-s2",
-        speaker: "종이 뭉치를 든 부유한 상인",
-        location: "관청 앞 빈 문서 창고",
-        situation:
-          "상인이 내민 관직 임명장을 보니 받는 사람 이름 칸이 텅 비어 있습니다.",
-        anomalyCue: "상인은 이것이 '실력을 겨뤄 합격한 과거 급제증'인지 헷갈려 합니다!",
-        prompt: "이 문서의 정확한 이름과 발행 목적을 알려 주세요.",
-        choices: [
-          {
-            id: "a",
-            label: "공명첩: 나라에서 부족한 재정을 메우고자 곡식 등을 받고 이름 쓰는 칸을 비워 발행한 관직 임명장이다",
-            isCorrect: true,
-            response: "완벽합니다! 부유해진 농민·상인이 공명첩을 사들여 양반 신분 특권을 얻으면서 신분제가 흔들렸습니다.",
-            knowledgePoint: "공명첩 = 국가 재정 보충 + 이름 빈 칸 + 신분제 동요 원인",
-          },
-          {
-            id: "b",
-            label: "상민에게 세금을 면제해 주는 대신 군대에 꼭 가야 한다고 적은 군포 증서다",
-            isCorrect: false,
-            response: "오류! 군포는 세도 정치 시기 백성을 괴롭힌 군역 대신 내는 베이며, 이 임명장은 공명첩입니다.",
-            knowledgePoint: "공명첩(관직 임명장) ≠ 군포(군역 대신 내던 베)",
-          },
-        ],
       },
     ],
     drill: {
@@ -1333,78 +824,7 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
         },
       ],
     },
-    questions: [
-      {
-        id: "q-c5-1",
-        caseId: "case-05",
-        caseCode: "CASE-05",
-        kind: "ox",
-        prompt: "[교과서 91쪽 OX] 한글 소설은 양반들 사이에서만 유행하였다.",
-        options: ["O (그렇다)", "X (아니다)"],
-        correctIndex: 1,
-        explanation: "X! 한글 소설(『홍길동전』『춘향전』『흥부전』)은 서민들 사이에서 널리 퍼져 전기수와 세책점까지 유행했습니다.",
-      },
-      {
-        id: "q-c5-2",
-        caseId: "case-05",
-        caseCode: "CASE-05",
-        kind: "choice",
-        prompt: "조선 후기 사람들에게 돈을 받고 책을 읽어 주던 직업과, 돈을 받고 책을 빌려주던 가게를 바르게 짝지은 것은?",
-        options: [
-          "의관 - 규장각",
-          "전기수 - 세책점",
-          "소리꾼 - 장시",
-          "연행사 - 우정총국",
-        ],
-        correctIndex: 1,
-        explanation: "책을 읽어 주는 직업은 '전기수', 돈을 받고 빌려주는 가게는 '세책점'입니다.",
-      },
-      {
-        id: "q-c5-3",
-        caseId: "case-05",
-        caseCode: "CASE-05",
-        kind: "choice",
-        prompt: "조선 후기 나라에서 부족한 재정을 메우려고 곡식 등을 받고 이름 쓰는 부분을 비워 발행한 관직 임명장은?",
-        options: ["삼강행실도", "척화비", "공명첩", "탕평비"],
-        correctIndex: 2,
-        explanation: "부유한 농민·상인들이 공명첩을 사들여 양반이 되면서 신분제가 흔들렸습니다.",
-      },
-      {
-        id: "q-c5-4",
-        caseId: "case-05",
-        caseCode: "CASE-05",
-        kind: "choice",
-        prompt: "작가가 대부분 알려지지 않았으며, 『호랑이와 까치』처럼 서민들의 취향과 소망이 담긴 조선 후기 그림은?",
-        options: ["풍속화", "민화", "부산진 순절도", "대동여지도"],
-        correctIndex: 1,
-        explanation: "민화는 작가 미상이 대부분이며 서민 취향과 소망을 담았고, 김홍도의 『씨름』처럼 생활 모습을 그린 그림은 풍속화입니다.",
-      },
-      {
-        id: "q-c5-5",
-        caseId: "case-05",
-        caseCode: "CASE-05",
-        kind: "choice",
-        prompt: "조선 후기 농업 생산량이 크게 늘어난 주된 재배법으로 『경직도』에 담긴 벼농사 방법은?",
-        options: ["모내기법", "화전법", "역법", "담배 썰기"],
-        correctIndex: 0,
-        explanation: "모내기법은 볍씨를 모판에 길러 논에 옮겨 심는 방법으로 수확량을 크게 늘렸습니다.",
-      },
-      {
-        id: "q-c5-6",
-        caseId: "case-05",
-        caseCode: "CASE-05",
-        kind: "choice",
-        prompt: "조선 후기 서민 문화가 발달하게 된 배경으로 가장 알맞은 두 가지는?",
-        options: [
-          "경제적 여유 + 서당 교육 확산",
-          "과거제 폐지 + 철도 개통",
-          "임진왜란 승리 + 명과의 무역",
-          "척화비 건립 + 세도 정치 시작",
-        ],
-        correctIndex: 0,
-        explanation: "농업·상공업 발달로 경제적 여유가 생기고 서당 교육이 확산되어 서민의 의식 수준이 높아졌습니다.",
-      },
-    ],
+    questions: getQuestionsForCase("case-05"),
     archiveCards: [
       {
         id: "ac-5-1",
@@ -1443,6 +863,44 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
     entityName: "조약문 제7·10관의 독소와 들불",
     briefing:
       "강화도 초지진, 척화비, 우정총국, 고부 관아의 기록이 한꺼번에 붉게 타오르고 있습니다! 세도 정치 수탈부터 강화도 조약 불평등 조항, 개화파 갈등, 동학 농민 운동 4단계와 갑오개혁까지 정밀하게 격리하세요.",
+    entryBrief:
+      "초지진 성벽 너머로 프랑스·미국 군함과 세도 정치 장부가 밀려듭니다. 세도 정치 3대 수탈과 흥선 대원군, 병인·신미양요와 척화비를 통과해 안으로 진입하세요.",
+    entityBrief:
+      "우정총국과 강화도 조약 천막에서 불평등 조항(제7·10관)과 온건/급진 개화파 갈등 개체가 폭주하고 있습니다! 조약문을 검수해 개체를 격리하세요.",
+    rescueBrief:
+      "전라도 고부 관아와 개혁 회의장 안에 갇힌 기자·연구원들을 구할 차례입니다. 전봉준의 동학 농민 운동 4단계와 갑오개혁 부적으로 실종자를 구조하세요.",
+    fixedItems: [
+      {
+        id: "item-c6-entry",
+        caseId: "case-06",
+        stage: "entry",
+        name: "흥선 대원군 척화비 & 군포 장부",
+        pageRef: "92~93쪽",
+        roleLabel: "진입 장비",
+        lore: "외척 세도 정치의 군포 수탈과 두 차례 양요 격퇴·통상 거부가 새겨진 장비",
+        examCore: "세도 정치(외척·군포 3대 수탈) → 흥선 대원군 · 1866 병인양요(프)·1871 신미양요(미) · 척화비",
+      },
+      {
+        id: "item-c6-entity",
+        caseId: "case-06",
+        stage: "entity",
+        name: "1876 강화도 조약문 & 우정총국 갑신정변 격문",
+        pageRef: "94~95쪽",
+        roleLabel: "개체 격리",
+        lore: "최초의 근대적·불평등 조약(제4·7·10관)과 온건/급진 개화파 비교 문서",
+        examCore: "제7관(해안 측량)·제10관(일본 관원 심판) · 온건(김홍집) vs 급진(김옥균 3일 실패)",
+      },
+      {
+        id: "item-c6-rescue",
+        caseId: "case-06",
+        stage: "rescue",
+        name: "1894 전봉준 동학 격문 & 갑오개혁 법령집",
+        pageRef: "96~97쪽",
+        roleLabel: "구조 부적",
+        lore: "최제우 동학의 평등사상, 고부 봉기 4단계, 신분제·과거제 폐지 법령집",
+        examCore: "동학(외세 힘 빌리지 않음) · 4단계 전개 · 청일 전쟁 · 갑오개혁(신분제·과거제 폐지)",
+      },
+    ],
     sealName: "개항과 개혁의 인장",
     guidelines: [
       {
@@ -1474,58 +932,6 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
         title: "동학 농민 운동(1894) 4단계 & 갑오개혁",
         body: "★동학(19세기 중엽 최제우가 서학/천주교에 대항해 민간 신앙·유교·불교 종합, 평등사상·사회 개혁 강조)이 퍼진 가운데 전라도 고부 관리 횡포에 맞서 전봉준 중심으로 동학 농민 운동이 일어났습니다. [4단계] ① 관리 횡포 농민 봉기가 잘못된 정치를 바로잡는 대규모 운동으로 발전 ② 조선 정부 진압 어려움 → 청 지원 요청 → 청·일 군대 파병 ③ 동학 농민군은 외국군 개입 막고자 정부와 협상해 개혁 약속받고 해산, 정부는 철수 요구 ④ 일본이 무시하고 청일 전쟁을 일으켜 간섭 → 농민군 재봉기했으나 정부군·일본군에 패배. 이후 일본 간섭 아래였지만 신분제·과거제 폐지 등 요구를 일부 실현한 갑오개혁이 추진되었습니다.",
         keywords: ["최제우·동학", "전봉준·고부", "4단계 전개", "갑오개혁(신분제·과거제 폐지)"],
-      },
-    ],
-    fieldScenes: [
-      {
-        id: "c6-s1",
-        speaker: "강화도 초지진 조사 요원",
-        location: "조약 서명 천막 앞",
-        situation:
-          "1876년 강화도 조약 원문에 붉은 잉크가 번지며 '제10관은 양국 모두에게 똑같이 공정한 재판 조항이다'라는 거짓 주석이 달렸습니다.",
-        anomalyCue: "불평등 조약의 핵심 독소 조항이 은폐되고 있습니다!",
-        prompt: "강화도 조약이 왜 '불평등 조약'인지 조항 근거를 대어 반박하세요.",
-        choices: [
-          {
-            id: "a",
-            label: "제7관에서 일본이 조선 해안을 마음대로 측량하게 했고, 제10관에서 일본인 관련 사건을 조선이 아니라 일본 관원이 심판하게 한 불평등 조약이다",
-            isCorrect: true,
-            response: "반박 성공! 외국과 맺은 최초의 근대적 조약이지만 제7관과 제10관에 불평등한 내용이 담겼습니다.",
-            knowledgePoint: "강화도 조약 = 최초 근대적 조약 + 불평등 조약(제7관·제10관)",
-          },
-          {
-            id: "b",
-            label: "제4관부터 제10관까지 모두 조선 왕의 권리를 높이고 외국 선박의 입항을 금지한 조약이다",
-            isCorrect: false,
-            response: "왜곡! 강화도 조약은 부산 외 2항구를 개항하고 일본에 유리한 조항을 담은 조약입니다.",
-            knowledgePoint: "개항과 불평등 조항 제7·10관을 정확히 기억하세요",
-          },
-        ],
-      },
-      {
-        id: "c6-s2",
-        speaker: "고부 농민군 연락병",
-        location: "전라도 농민군 본진",
-        situation:
-          "97쪽 하단 OX 함정 파동이 밀려오며 '동학 농민군은 일본군을 불러들여 외세의 힘으로 조선을 개혁하려 했다'고 왜곡합니다!",
-        anomalyCue: "동학 농민군과 갑신정변의 외세 개입 여부를 뒤바꾸는 함정입니다!",
-        prompt: "동학 농민군이 정부와 협상해 스스로 해산한 진짜 이유와 개혁안을 밝히세요.",
-        choices: [
-          {
-            id: "a",
-            label: "동학 농민군은 외국 군대의 개입을 막고자 정부와 협상해 개혁(노비 문서 불태움, 탐관오리 엄벌 등)을 약속받고 해산했으며 일본과 협력하는 자를 엄벌하려 했다",
-            isCorrect: true,
-            response: "함정 격파! 외세(일본) 군사 지원을 약속받고 일으킨 것은 갑신정변(급진 개화파)이고, 동학 농민군은 오히려 외국군 개입을 막고 일본 협력자를 엄벌하려 했습니다.",
-            knowledgePoint: "동학 농민군: 외세 반대(일본 협력자 엄벌) · 노비 문서 소각 · 잡세 폐지",
-          },
-          {
-            id: "b",
-            label: "청과 일본의 도움을 받아 과거제를 지키는 보수 정치를 열기 위해 해산했다",
-            isCorrect: false,
-            response: "틀렸습니다! 동학 농민군은 평등사상과 사회 개혁을 추구했고 외국군 개입을 막고자 해산했습니다.",
-            knowledgePoint: "교과서 96쪽 3번 그림과 97쪽 OX 퀴즈를 다시 기억하세요",
-          },
-        ],
       },
     ],
     drill: {
@@ -1570,83 +976,7 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
         },
       ],
     },
-    questions: [
-      {
-        id: "q-c6-1",
-        caseId: "case-06",
-        caseCode: "CASE-06",
-        kind: "choice",
-        prompt: "세도 정치 시기 백성을 괴롭힌 수탈 가운데 '16~60세 남자에게 군역을 면제해 주는 대신 받던 베'를 어린아이나 죽은 사람 몫까지 내게 한 것은?",
-        options: ["공명첩", "군포", "탕평비", "역법"],
-        correctIndex: 1,
-        explanation: "군포를 어린아이나 죽은 사람 몫까지 징수하고, 농사 못 짓는 땅 과세·벌레 먹은 곡식 고리대 등으로 백성 삶이 피폐해졌습니다.",
-      },
-      {
-        id: "q-c6-2",
-        caseId: "case-06",
-        caseCode: "CASE-06",
-        kind: "choice",
-        prompt: "병인양요(1866)와 신미양요(1871)를 일으켜 강화도를 침략한 나라를 순서대로 바르게 연결한 것은?",
-        options: [
-          "미국 - 프랑스",
-          "프랑스 - 미국",
-          "일본 - 러시아",
-          "청 - 일본",
-        ],
-        correctIndex: 1,
-        explanation: "1866년 병인양요는 프랑스, 1871년 신미양요(어재연 장군 깃발 피탈)는 미국이 통상을 요구하며 강화도를 침략한 사건입니다. 이후 척화비를 세웠습니다.",
-      },
-      {
-        id: "q-c6-3",
-        caseId: "case-06",
-        caseCode: "CASE-06",
-        kind: "choice",
-        prompt: "1876년 강화도 조약에 대한 설명으로 옳지 않은 것은?",
-        options: [
-          "일본이 불법으로 강화도에 침입해 충돌한 뒤 조약 체결을 요구했다",
-          "조선이 외국과 맺은 최초의 근대적 조약이자 불평등한 조약이었다",
-          "제7관(해안 자유 측량)과 제10관(일본 관원 심판)에 불평등 내용이 담겼다",
-          "조선의 모든 세금을 일본 관청이 대신 내주기로 약속한 조약이다",
-        ],
-        correctIndex: 3,
-        explanation: "강화도 조약은 부산 외 2항구 개항(제4관), 일본의 해안 자유 측량(제7관), 일본 관원 재판(제10관)을 허용한 불평등 조약입니다.",
-      },
-      {
-        id: "q-c6-4",
-        caseId: "case-06",
-        caseCode: "CASE-06",
-        kind: "choice",
-        prompt: "청의 간섭을 물리치고 서양의 법·기술·제도를 모두 받아들이려 우정총국에서 갑신정변을 일으켰으나 3일 만에 실패한 세력은?",
-        options: ["온건 개화파(김홍집)", "급진 개화파(김옥균·박영효)", "척화파(흥선 대원군)", "동학 농민군(전봉준)"],
-        correctIndex: 1,
-        explanation: "김옥균·박영효 등 급진 개화파가 일본 군사 지원을 약속받고 갑신정변을 일으켰으나 청의 진압과 일본의 배신으로 3일 만에 실패했습니다.",
-      },
-      {
-        id: "q-c6-5",
-        caseId: "case-06",
-        caseCode: "CASE-06",
-        kind: "ox",
-        prompt: "[교과서 97쪽 OX] 동학 농민군은 다른 나라의 힘을 빌려 조선을 개혁하고자 하였다.",
-        options: ["O (그렇다)", "X (아니다)"],
-        correctIndex: 1,
-        explanation: "X! 동학 농민군은 외국 군대의 개입을 막고자 정부와 협상해 해산했고, 개혁안에서도 '일본과 협력하는 사람은 엄하게 벌한다'고 주장했습니다.",
-      },
-      {
-        id: "q-c6-6",
-        caseId: "case-06",
-        caseCode: "CASE-06",
-        kind: "choice",
-        prompt: "갑신정변과 동학 농민 운동의 개혁안이 가진 공통 요구 중, 이후 추진된 '갑오개혁'에서 실제로 실현된 내용으로 옳은 것은?",
-        options: [
-          "신분제와 과거제를 폐지하였다",
-          "러시아에 광산 개발권을 넘겼다",
-          "전국에 척화비를 다시 세웠다",
-          "청과의 군신 관계를 영구히 맺었다",
-        ],
-        correctIndex: 0,
-        explanation: "갑오개혁은 비록 일본 간섭 아래 추진되었지만 신분제와 과거제를 폐지하는 등 갑신정변·동학 농민 운동의 요구를 일부 실현했습니다.",
-      },
-    ],
+    questions: getQuestionsForCase("case-06"),
     archiveCards: [
       {
         id: "ac-6-1",
@@ -1685,6 +1015,44 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
     entityName: "열강의 이권 그림자와 사라진 권리 조항",
     briefing:
       "마지막 사건 현장입니다! 1895년 을미사변부터 1896년 아관 파천과 열강의 이권 침탈, 서재필의 『독립신문』·독립 협회·독립문·만민 공동회, 그리고 1897년 대한 제국의 개혁과 한계까지 완벽히 봉인하세요.",
+    entryBrief:
+      "서대문구 독립문 앞과 러시아 공사관 갈림길이 1895~1896년의 그림자로 어두워졌습니다. 을미사변·아관 파천과 열강 이권 침탈, 『독립신문』을 통과해 진입하세요.",
+    entityBrief:
+      "만민 공동회 연단과 경운궁(덕수궁) 단상에서 '대한 제국의 개혁과 한계'를 가리는 개체가 날뛰고 있습니다! 『독립신문』 녹취록으로 개체를 무력화하세요.",
+    rescueBrief:
+      "독립문 아치와 경운궁 돌담 너머에 마지막 실종자들이 갇혀 있습니다. 1897년 대한 제국 황제 어새와 근대 개혁 보고서로 전원 구조해 대장정을 마무리하세요.",
+    fixedItems: [
+      {
+        id: "item-c7-entry",
+        caseId: "case-07",
+        stage: "entry",
+        name: "1895 을미사변·1896 아관 파천 이권 지도",
+        pageRef: "98쪽",
+        roleLabel: "진입 장비",
+        lore: "일제의 명성 황후 살해, 아관 파천, 러시아·미국·일본의 이권 침탈이 기록된 지도",
+        examCore: "1895 을미사변 → 1896 아관 파천 → 러시아(나무)·미국(금·은)·일본(철도)",
+      },
+      {
+        id: "item-c7-entity",
+        caseId: "case-07",
+        stage: "entity",
+        name: "서재필 『독립신문』 & 만민 공동회 녹취록",
+        pageRef: "99쪽",
+        roleLabel: "개체 격리",
+        lore: "국내외에 조선 상황을 알린 신문과 서대문구 독립문, 만민 공동회 발언 기록",
+        examCore: "서재필 『독립신문』 · 독립 협회(1896) · 독립문(서대문구) · 만민 공동회(직업·나이 무관)",
+      },
+      {
+        id: "item-c7-rescue",
+        caseId: "case-07",
+        stage: "rescue",
+        name: "1897 대한 제국 황제 어새 & 근대 개혁 보고서",
+        pageRef: "99쪽",
+        roleLabel: "구조 부적",
+        lore: "경운궁 환궁, 자주독립국 선포, 4대 근대 개혁과 국민 권리 한계가 적힌 국새함",
+        examCore: "경운궁(덕수궁) · 1897 대한 제국 · 근대 시설/공장·회사/학교/유학생 · 한계(황제권 집중)",
+      },
+    ],
     sealName: "자주독립의 대인장",
     guidelines: [
       {
@@ -1712,58 +1080,6 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
         keywords: ["1897 대한 제국", "경운궁(덕수궁)", "근대적 개혁 4가지", "한계: 국민 권리 보장 미흡"],
       },
     ],
-    fieldScenes: [
-      {
-        id: "c7-s1",
-        speaker: "만민 공동회 취재 기자",
-        location: "독립문 앞 광장",
-        situation:
-          "수많은 시민이 모인 광장에 '만민 공동회는 높은 관리만 입장할 수 있다'는 이상 가림막이 생겼습니다.",
-        anomalyCue: "서재필·독립 협회·만민 공동회의 뜻이 가려지고 있습니다!",
-        prompt: "가림막을 걷어내고 만민 공동회와 독립 협회의 실제 모습을 증언하세요.",
-        choices: [
-          {
-            id: "a",
-            label: "서재필이 『독립신문』을 펴내고 독립 협회가 세워져 독립문을 세웠으며, 만민 공동회에는 직업과 나이에 상관없이 많은 사람이 참여해 나랏일을 논의했다",
-            isCorrect: true,
-            response: "가림막 해제! 신분·직업·나이를 넘어 누구나 의견을 내던 자주독립의 광장이었습니다.",
-            knowledgePoint: "서재필 『독립신문』 → 독립 협회 → 독립문 · 만민 공동회(직업·나이 무관)",
-          },
-          {
-            id: "b",
-            label: "만민 공동회는 러시아 공사관 안에서 외국 사신들만 모여 세금을 정하던 회의였다",
-            isCorrect: false,
-            response: "오류! 오히려 열강의 간섭과 침탈에 맞서 백성들이 나랏일 생각을 나눈 공개 토론장이었습니다.",
-            knowledgePoint: "아관 파천(고종 피신) vs 만민 공동회(국민 참여 토론)",
-          },
-        ],
-      },
-      {
-        id: "c7-s2",
-        speaker: "경운궁(덕수궁) 내각 서기",
-        location: "대한 제국 선포 단상",
-        situation:
-          "1897년 대한 제국이 세워지고 4가지 근대적 개혁 문서가 빛나지만, '모든 국민에게 투표권과 권리를 완벽히 보장했다'는 과장 문구가 섞였습니다.",
-        anomalyCue: "대한 제국 개혁의 의의와 한계를 정확히 구분해야 최종 봉인이 끝납니다!",
-        prompt: "대한 제국이 펼친 근대적 개혁과 그 한계를 바르게 보고하세요.",
-        choices: [
-          {
-            id: "a",
-            label: "근대 시설 도입, 공장과 회사 설립, 학교 설립, 외국 유학생 파견을 추진했으나 황제 권리 강화에 집중해 국민 권리를 제대로 보장하지 못한 한계가 있었다",
-            isCorrect: true,
-            response: "최종 보고 완료! 자주독립국 선포와 근대적 개혁을 이뤘지만 국민 권리 보장에는 한계가 있었습니다.",
-            knowledgePoint: "대한 제국(1897) = 자주독립국 선포 + 4대 근대 개혁 / 한계 = 황제권 집중",
-          },
-          {
-            id: "b",
-            label: "대한 제국은 근대 시설이나 학교는 전혀 세우지 않고 오직 척화비만 다시 세웠다",
-            isCorrect: false,
-            response: "왜곡입니다! 전차 등 근대 시설, 공장·회사, 학교, 유학생 파견 등 근대적 개혁을 적극 추진했습니다.",
-            knowledgePoint: "대한 제국 4가지 근대 개혁을 꼭 기억하세요",
-          },
-        ],
-      },
-    ],
     drill: {
       type: "match",
       title: "격리 프로토콜 · 열강 이권 침탈 & 자주독립·대한 제국 매칭",
@@ -1777,78 +1093,7 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
         { id: "d7-6", left: "대한 제국 개혁 4가지", right: "근대 시설 도입, 공장·회사 설립, 학교 설립, 유학생 파견" },
       ],
     },
-    questions: [
-      {
-        id: "q-c7-1",
-        caseId: "case-07",
-        caseCode: "CASE-07",
-        kind: "choice",
-        prompt: "청일 전쟁 승리 후 고종이 러시아와 가까워지려 하자, 1895년 일본이 경복궁에 침입해 명성 황후를 살해한 사건은?",
-        options: ["갑신정변", "을미사변", "아관 파천", "갑오개혁"],
-        correctIndex: 1,
-        explanation: "1895년 일본이 경복궁에 침입해 명성 황후를 살해한 사건은 을미사변이며, 이후 고종은 러시아 공사관으로 피신(아관 파천)했습니다.",
-      },
-      {
-        id: "q-c7-2",
-        caseId: "case-07",
-        caseCode: "CASE-07",
-        kind: "choice",
-        prompt: "아관 파천 이후 외국 열강의 경제적 침탈 모습을 바르게 연결한 것은?",
-        options: [
-          "러시아: 광산 금·은 / 미국: 철도 / 일본: 숲 나무",
-          "러시아: 숲의 나무 / 미국: 광산의 금과 은 / 일본: 철도 부설",
-          "프랑스: 철도 / 미국: 숲의 나무 / 러시아: 부산 항구",
-          "일본: 광산 금·은 / 청: 철도 / 미국: 탕평비",
-        ],
-        correctIndex: 1,
-        explanation: "교과서 98쪽 그림 그대로 러시아=숲의 나무, 미국=광산의 금과 은, 일본=철도입니다.",
-      },
-      {
-        id: "q-c7-3",
-        caseId: "case-07",
-        caseCode: "CASE-07",
-        kind: "choice",
-        prompt: "1896년 독립 협회가 직업과 나이에 상관없이 많은 사람이 참여해 나랏일에 대한 생각을 나누도록 연 모임은?",
-        options: ["만민 공동회", "규장각", "집현전", "세책점"],
-        correctIndex: 0,
-        explanation: "독립 협회는 독립문(서울 서대문구)을 세우고 누구나 참여하는 만민 공동회를 열었습니다.",
-      },
-      {
-        id: "q-c7-4",
-        caseId: "case-07",
-        caseCode: "CASE-07",
-        kind: "choice",
-        prompt: "1897년 대한 제국이 추진한 '근대적 개혁' 4가지에 포함되지 않는 것은?",
-        options: [
-          "근대 시설 도입",
-          "공장과 회사 설립",
-          "학교 설립과 외국에 유학생 파견",
-          "척화비 건립과 항구 전면 폐쇄",
-        ],
-        correctIndex: 3,
-        explanation: "대한 제국은 근대 시설, 공장·회사, 학교 설립, 유학생 파견을 추진했습니다. 척화비는 그전 흥선 대원군 시기 사건입니다.",
-      },
-      {
-        id: "q-c7-5",
-        caseId: "case-07",
-        caseCode: "CASE-07",
-        kind: "ox",
-        prompt: "[OX 점검] 대한 제국은 황제 권리 강화뿐만 아니라 국민의 권리까지 완벽히 보장하는 데 성공했다.",
-        options: ["O (그렇다)", "X (아니다)"],
-        correctIndex: 1,
-        explanation: "X! 대한 제국은 황제의 권리를 강화하는 데 집중해 국민의 권리를 제대로 보장하지 못하는 한계가 있었습니다.",
-      },
-      {
-        id: "q-c7-6",
-        caseId: "case-07",
-        caseCode: "CASE-07",
-        kind: "choice",
-        prompt: "고종이 아관 파천 1년 만에 돌아와 황제로 즉위하고 대한 제국을 선포한 궁궐은 어디인가요?",
-        options: ["경운궁(덕수궁)", "수원 화성", "남한산성", "강화도 초지진"],
-        correctIndex: 0,
-        explanation: "고종은 러시아 공사관에서 1년 만에 경운궁(덕수궁)으로 돌아온 뒤 대한 제국을 선포했습니다.",
-      },
-    ],
+    questions: getQuestionsForCase("case-07"),
     archiveCards: [
       {
         id: "ac-7-1",
@@ -1870,9 +1115,11 @@ export const SOCIAL_CASE_FILES: SocialCaseFile[] = [
   },
 ];
 
-export const ALL_QUESTIONS: CaseQuestion[] = SOCIAL_CASE_FILES.flatMap(
-  (c) => c.questions
+export const ALL_FIXED_ITEMS: ConceptItem[] = SOCIAL_CASE_FILES.flatMap(
+  (c) => c.fixedItems
 );
+
+export const ALL_QUESTIONS: CaseQuestion[] = SOCIAL_QUIZ_BANK;
 
 export const ALL_ARCHIVE_CARDS: ArchiveCard[] = SOCIAL_CASE_FILES.flatMap(
   (c) => c.archiveCards

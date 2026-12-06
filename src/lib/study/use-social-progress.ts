@@ -23,6 +23,11 @@ export interface SocialStudyProgress {
   timelineBestScore: number;
   mockExamHistory: MockExamRecord[];
   checkedArchiveCards: string[];
+  collectedItemIds: string[];
+  seenQuestionIds: string[];
+  masteredQuestionIds: string[];
+  caseRunCounts: Record<string, number>;
+  rescuedPeopleTotal: number;
 }
 
 export const DEFAULT_SOCIAL_PROGRESS: SocialStudyProgress = {
@@ -33,6 +38,11 @@ export const DEFAULT_SOCIAL_PROGRESS: SocialStudyProgress = {
   timelineBestScore: 0,
   mockExamHistory: [],
   checkedArchiveCards: [],
+  collectedItemIds: [],
+  seenQuestionIds: [],
+  masteredQuestionIds: [],
+  caseRunCounts: {},
+  rescuedPeopleTotal: 0,
 };
 
 const STORAGE_KEY = "junovel_study_social_g5_2";
@@ -74,27 +84,49 @@ export function getAgentRank(xp: number): AgentRankInfo {
   };
 }
 
+function normalizeStringArray(val: unknown): string[] {
+  return Array.isArray(val)
+    ? Array.from(
+        new Set(val.filter((v): v is string => typeof v === "string"))
+      )
+    : [];
+}
+
+function normalizeRunCounts(val: unknown): Record<string, number> {
+  if (!val || typeof val !== "object") return {};
+  const result: Record<string, number> = {};
+  for (const [k, v] of Object.entries(val)) {
+    if (typeof v === "number" && Number.isFinite(v) && v >= 0) {
+      result[k] = Math.floor(v);
+    }
+  }
+  return result;
+}
+
 function normalizeProgress(raw: unknown): SocialStudyProgress {
   if (!raw || typeof raw !== "object") return DEFAULT_SOCIAL_PROGRESS;
   const obj = raw as Partial<SocialStudyProgress>;
   return {
-    sealedCases: Array.isArray(obj.sealedCases)
-      ? obj.sealedCases.filter((v): v is string => typeof v === "string")
-      : [],
+    sealedCases: normalizeStringArray(obj.sealedCases),
     caseSteps:
       obj.caseSteps && typeof obj.caseSteps === "object" ? obj.caseSteps : {},
     xp: typeof obj.xp === "number" && Number.isFinite(obj.xp) ? obj.xp : 0,
-    wrongQuestionIds: Array.isArray(obj.wrongQuestionIds)
-      ? obj.wrongQuestionIds.filter((v): v is string => typeof v === "string")
-      : [],
+    wrongQuestionIds: normalizeStringArray(obj.wrongQuestionIds),
     timelineBestScore:
       typeof obj.timelineBestScore === "number" ? obj.timelineBestScore : 0,
     mockExamHistory: Array.isArray(obj.mockExamHistory)
       ? obj.mockExamHistory.slice(0, 20)
       : [],
-    checkedArchiveCards: Array.isArray(obj.checkedArchiveCards)
-      ? obj.checkedArchiveCards.filter((v): v is string => typeof v === "string")
-      : [],
+    checkedArchiveCards: normalizeStringArray(obj.checkedArchiveCards),
+    collectedItemIds: normalizeStringArray(obj.collectedItemIds),
+    seenQuestionIds: normalizeStringArray(obj.seenQuestionIds),
+    masteredQuestionIds: normalizeStringArray(obj.masteredQuestionIds),
+    caseRunCounts: normalizeRunCounts(obj.caseRunCounts),
+    rescuedPeopleTotal:
+      typeof obj.rescuedPeopleTotal === "number" &&
+      Number.isFinite(obj.rescuedPeopleTotal)
+        ? Math.max(0, Math.floor(obj.rescuedPeopleTotal))
+        : 0,
   };
 }
 
@@ -129,6 +161,11 @@ function mergeProgress(
     }
   }
 
+  const mergedRunCounts: Record<string, number> = { ...remote.caseRunCounts };
+  for (const [id, count] of Object.entries(local.caseRunCounts)) {
+    mergedRunCounts[id] = Math.max(mergedRunCounts[id] ?? 0, count);
+  }
+
   return {
     sealedCases: Array.from(sealedSet),
     caseSteps: mergedCaseSteps,
@@ -143,6 +180,20 @@ function mergeProgress(
         ? local.mockExamHistory
         : remote.mockExamHistory,
     checkedArchiveCards: Array.from(archiveSet),
+    collectedItemIds: Array.from(
+      new Set([...local.collectedItemIds, ...remote.collectedItemIds])
+    ),
+    seenQuestionIds: Array.from(
+      new Set([...local.seenQuestionIds, ...remote.seenQuestionIds])
+    ),
+    masteredQuestionIds: Array.from(
+      new Set([...local.masteredQuestionIds, ...remote.masteredQuestionIds])
+    ),
+    caseRunCounts: mergedRunCounts,
+    rescuedPeopleTotal: Math.max(
+      local.rescuedPeopleTotal,
+      remote.rescuedPeopleTotal
+    ),
   };
 }
 

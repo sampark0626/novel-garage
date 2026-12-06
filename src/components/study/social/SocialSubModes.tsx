@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CheckCircle2,
   ClipboardCheck,
+  Lock,
   RotateCcw,
   Search,
   ShieldAlert,
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   ALL_ARCHIVE_CARDS,
+  ALL_FIXED_ITEMS,
   ALL_QUESTIONS,
   SOCIAL_CASE_FILES,
   TIMELINE_EVENTS,
@@ -298,10 +300,13 @@ export function MockExamView({
                 key={q.id}
                 className="rounded-xl border border-stone-200 p-4 sm:p-5 space-y-3"
               >
-                <div className="flex items-center justify-between gap-2 text-[13px] text-stone-500 font-semibold">
-                  <span className="tabular-nums">
+                <div className="space-y-1">
+                  <span className="text-[13px] text-[#9b2c2c] font-bold tabular-nums">
                     문제 {idx + 1} · {q.caseCode}
                   </span>
+                  <h3 className="font-serif text-[16px] font-bold text-[#1e3a5f]">
+                    핵심 개념 · {q.conceptTitle}
+                  </h3>
                 </div>
                 <p className="text-[15px] font-bold text-stone-900 leading-snug">
                   {q.prompt}
@@ -353,7 +358,7 @@ export function MockExamView({
                     )}
                   >
                     {isCorrect ? "[정답] " : "[오답 · 재격리 보관함 추가] "}
-                    {q.explanation}
+                    {q.teachingPoint} — {q.explanation}
                   </p>
                 )}
               </article>
@@ -400,16 +405,32 @@ export function MockExamView({
   );
 }
 
-/* 3. 기밀 아카이브 도감 */
+/* 3. 핵심 개념 장비함 & 기밀 아카이브 도감 */
 export function ArchiveDexView({
+  collectedItemIds,
   checkedIds,
   onToggleCheck,
 }: {
+  collectedItemIds: string[];
   checkedIds: string[];
   onToggleCheck: (cardId: string) => void;
 }) {
+  const [subMode, setSubMode] = useState<"items" | "cards">("items");
   const [query, setQuery] = useState("");
   const [caseFilter, setCaseFilter] = useState("all");
+
+  const filteredItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return ALL_FIXED_ITEMS.filter((item) => {
+      if (caseFilter !== "all" && item.caseId !== caseFilter) return false;
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.examCore.toLowerCase().includes(q) ||
+        item.lore.toLowerCase().includes(q)
+      );
+    });
+  }, [query, caseFilter]);
 
   const filteredCards = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -432,16 +453,52 @@ export function ArchiveDexView({
             <Archive className="h-5 w-5 text-[#1e3a5f]" />
             <div>
               <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900">
-                기밀 아카이브 도감 (시험 직전 총정리)
+                핵심 개념 장비함 · 기밀 도감
               </h2>
               <p className="text-[14px] text-stone-600">
-                교과서 70~99쪽의 모든 핵심 개념 카드 {ALL_ARCHIVE_CARDS.length}장을 한눈에 복습합니다
+                유적지 탐사로 얻는 고정 핵심 개념 아이템 21종과 시험 직전 개념 카드 20장을 모아 봅니다
               </p>
             </div>
           </div>
           <span className="text-[13px] font-semibold text-[#1e3a5f] tabular-nums">
-            암기 체크 {checkedIds.length} / {ALL_ARCHIVE_CARDS.length}
+            아이템 {collectedItemIds.length} / {ALL_FIXED_ITEMS.length} · 암기{" "}
+            {checkedIds.length} / {ALL_ARCHIVE_CARDS.length}
           </span>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="도감 보기 전환"
+          className="inline-flex rounded-xl border border-stone-200 bg-[#f7f7f5] p-1 gap-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subMode === "items"}
+            onClick={() => setSubMode("items")}
+            className={cn(
+              "rounded-lg px-3.5 py-2 text-[13px] font-semibold transition-colors tabular-nums",
+              subMode === "items"
+                ? "bg-[#1e3a5f] text-white"
+                : "text-stone-700 hover:text-stone-900"
+            )}
+          >
+            고정 개념 아이템 ({collectedItemIds.length}/{ALL_FIXED_ITEMS.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subMode === "cards"}
+            onClick={() => setSubMode("cards")}
+            className={cn(
+              "rounded-lg px-3.5 py-2 text-[13px] font-semibold transition-colors tabular-nums",
+              subMode === "cards"
+                ? "bg-[#1e3a5f] text-white"
+                : "text-stone-700 hover:text-stone-900"
+            )}
+          >
+            기밀 개념 카드 ({checkedIds.length}/{ALL_ARCHIVE_CARDS.length})
+          </button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-3">
@@ -469,51 +526,105 @@ export function ArchiveDexView({
           </select>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredCards.map((card) => {
-            const done = checkedIds.includes(card.id);
-            const caseObj = SOCIAL_CASE_FILES.find((c) => c.id === card.caseId);
-            return (
-              <article
-                key={card.id}
-                className={cn(
-                  "rounded-xl border p-4 sm:p-5 flex flex-col justify-between gap-3 transition-colors duration-150",
-                  done
-                    ? "border-emerald-300 bg-emerald-50/50"
-                    : "border-stone-200 bg-[#fafaf8]"
-                )}
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2 text-[13px] font-semibold">
-                    <span className="text-[#9b2c2c] tabular-nums">
-                      {caseObj?.code} · {card.pageRef}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onToggleCheck(card.id)}
-                      className={cn(
-                        "inline-flex items-center gap-1 text-[13px] font-semibold transition-colors",
-                        done ? "text-emerald-800" : "text-stone-500 hover:text-[#1e3a5f]"
+        {subMode === "items" ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredItems.map((item) => {
+              const owned = collectedItemIds.includes(item.id);
+              const caseObj = SOCIAL_CASE_FILES.find(
+                (c) => c.id === item.caseId
+              );
+              return (
+                <article
+                  key={item.id}
+                  className={cn(
+                    "rounded-xl border p-4 flex flex-col justify-between gap-3 transition-colors duration-150",
+                    owned
+                      ? "border-[#1e3a5f]/40 bg-[#f5f8fb]"
+                      : "border-stone-200 bg-[#fafaf8]"
+                  )}
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-[13px] font-bold tabular-nums">
+                      <span className="text-[#9b2c2c]">
+                        {caseObj?.code} · {item.roleLabel}
+                      </span>
+                      {owned ? (
+                        <span className="inline-flex items-center gap-1 text-emerald-800">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>보유 중</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-stone-500">
+                          <Lock className="h-3.5 w-3.5" />
+                          <span>탐사 획득</span>
+                        </span>
                       )}
-                    >
-                      <CheckCircle2 className="h-4 w-4" />
-                      <span>{done ? "암기 완료" : "암기 체크"}</span>
-                    </button>
+                    </div>
+                    <h3 className="font-serif text-[16px] font-bold text-stone-900">
+                      {item.name}
+                    </h3>
+                    <p className="text-[13px] leading-relaxed text-stone-600">
+                      {item.lore}
+                    </p>
                   </div>
-                  <h3 className="font-serif text-[17px] font-bold text-stone-900">
-                    {card.title}
-                  </h3>
-                  <p className="text-[14px] leading-relaxed text-stone-700">
-                    {card.summary}
+                  <p className="border-t border-stone-200/80 pt-2 text-[13px] font-semibold text-[#1e3a5f]">
+                    {item.pageRef} · {item.examCore}
                   </p>
-                </div>
-                <p className="border-t border-stone-200/80 pt-2.5 text-[13px] font-semibold text-[#1e3a5f]">
-                  출제 포인트: {card.mustKnow}
-                </p>
-              </article>
-            );
-          })}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filteredCards.map((card) => {
+              const done = checkedIds.includes(card.id);
+              const caseObj = SOCIAL_CASE_FILES.find(
+                (c) => c.id === card.caseId
+              );
+              return (
+                <article
+                  key={card.id}
+                  className={cn(
+                    "rounded-xl border p-4 sm:p-5 flex flex-col justify-between gap-3 transition-colors duration-150",
+                    done
+                      ? "border-emerald-300 bg-emerald-50/50"
+                      : "border-stone-200 bg-[#fafaf8]"
+                  )}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-[13px] font-semibold">
+                      <span className="text-[#9b2c2c] tabular-nums">
+                        {caseObj?.code} · {card.pageRef}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onToggleCheck(card.id)}
+                        className={cn(
+                          "inline-flex items-center gap-1 text-[13px] font-semibold transition-colors",
+                          done
+                            ? "text-emerald-800"
+                            : "text-stone-500 hover:text-[#1e3a5f]"
+                        )}
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>{done ? "암기 완료" : "암기 체크"}</span>
+                      </button>
+                    </div>
+                    <h3 className="font-serif text-[17px] font-bold text-stone-900">
+                      {card.title}
+                    </h3>
+                    <p className="text-[14px] leading-relaxed text-stone-700">
+                      {card.summary}
+                    </p>
+                  </div>
+                  <p className="border-t border-stone-200/80 pt-2.5 text-[13px] font-semibold text-[#1e3a5f]">
+                    출제 포인트: {card.mustKnow}
+                  </p>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -600,9 +711,14 @@ export function WrongAnswerQuarantineView({
                 key={q.id}
                 className="rounded-xl border border-stone-200 p-4 sm:p-5 space-y-3"
               >
-                <p className="text-[13px] font-semibold text-[#9b2c2c]">
-                  {q.caseCode}
-                </p>
+                <div className="space-y-1">
+                  <p className="text-[13px] font-semibold text-[#9b2c2c]">
+                    {q.caseCode}
+                  </p>
+                  <h3 className="font-serif text-[16px] font-bold text-[#1e3a5f]">
+                    핵심 개념 · {q.conceptTitle}
+                  </h3>
+                </div>
                 <p className="text-[15px] font-bold text-stone-900">
                   {q.prompt}
                 </p>
