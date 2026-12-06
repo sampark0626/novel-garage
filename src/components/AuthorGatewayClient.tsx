@@ -69,7 +69,7 @@ export function AuthorGatewayClient() {
             <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-stone-200 bg-[#f7f7f5]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/images/novel-warehouse-painted.png"
+                src="/images/novel-warehouse-painted.jpg"
                 alt="수채화로 그린 준선이의 소설 창고"
                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
               />
@@ -105,7 +105,7 @@ export function AuthorGatewayClient() {
             <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-stone-200 bg-[#f7f7f5]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/images/study-room-painted.png"
+                src="/images/study-room-painted.jpg"
                 alt="수채화로 그린 준선이의 공부방"
                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
               />

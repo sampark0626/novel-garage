@@ -70,7 +70,7 @@ export function StudyHubClient() {
         <figure className="rounded-2xl border border-stone-200 bg-white p-3.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/images/study-room-painted.png"
+            src="/images/study-room-painted.jpg"
             alt="수채화로 그린 준선이의 공부방 책상"
             className="w-full aspect-[4/3] object-cover rounded-xl"
           />
