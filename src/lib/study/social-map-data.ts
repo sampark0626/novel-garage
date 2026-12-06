@@ -30,7 +30,9 @@ export type AmbientParticleKind =
   | "gold"
   | "lantern"
   | "mist"
-  | "newspaper";
+  | "newspaper"
+  | "spark"
+  | "ember";
 
 export type LandmarkStyle =
   | "hanok"
@@ -39,7 +41,9 @@ export type LandmarkStyle =
   | "hwaseong"
   | "market"
   | "harbor"
-  | "independence";
+  | "independence"
+  | "tramway"
+  | "memorial";
 
 export interface SiteMapTheme {
   groundBg: string;
@@ -53,6 +57,8 @@ export interface SiteMapTheme {
   particleKind: AmbientParticleKind;
   particleColor: string;
   landmarkStyle: LandmarkStyle;
+  sitePhotoSrc: string;
+  sitePhotoLabel: string;
   zone1Title: string;
   zone2Title: string;
   zone3Title: string;
@@ -71,6 +77,8 @@ export const SITE_MAP_THEMES: Record<string, SiteMapTheme> = {
     particleKind: "paper",
     particleColor: "rgba(255, 251, 240, 0.85)",
     landmarkStyle: "hanok",
+    sitePhotoSrc: "/images/social/sites/case-01.jpg",
+    sitePhotoLabel: "실사 배경 · 안동 하회마을 양진당 종갓집",
     zone1Title: "1구역 · 종갓집 대문",
     zone2Title: "2구역 · 가첩 발원지",
     zone3Title: "3구역 · 안채·사랑채 & 탈출구",
@@ -87,6 +95,8 @@ export const SITE_MAP_THEMES: Record<string, SiteMapTheme> = {
     particleKind: "hangul",
     particleColor: "rgba(30, 58, 95, 0.55)",
     landmarkStyle: "library",
+    sitePhotoSrc: "/images/social/sites/case-02.jpg",
+    sitePhotoLabel: "실사 배경 · 경복궁 근정전",
     zone1Title: "1구역 · 집현전 편액 앞",
     zone2Title: "2구역 · 시간 왜곡 서고",
     zone3Title: "3구역 · 발명실 & 회랑 출구",
@@ -103,6 +113,8 @@ export const SITE_MAP_THEMES: Record<string, SiteMapTheme> = {
     particleKind: "snowfire",
     particleColor: "rgba(255, 255, 255, 0.85)",
     landmarkStyle: "fortress",
+    sitePhotoSrc: "/images/social/sites/case-03.jpg",
+    sitePhotoLabel: "실사 배경 · 남한산성 수어장대·성곽",
     zone1Title: "1구역 · 부산진~성첩",
     zone2Title: "2구역 · 전란 시간선 균열",
     zone3Title: "3구역 · 남한산성 & 성문 출구",
@@ -119,6 +131,8 @@ export const SITE_MAP_THEMES: Record<string, SiteMapTheme> = {
     particleKind: "gold",
     particleColor: "rgba(217, 119, 6, 0.55)",
     landmarkStyle: "hwaseong",
+    sitePhotoSrc: "/images/social/sites/case-04.jpg",
+    sitePhotoLabel: "실사 배경 · 수원 화성행궁",
     zone1Title: "1구역 · 성균관 탕평비",
     zone2Title: "2구역 · 규장각 교지 균열",
     zone3Title: "3구역 · 실학 연구실 & 팔달문",
@@ -135,6 +149,8 @@ export const SITE_MAP_THEMES: Record<string, SiteMapTheme> = {
     particleKind: "lantern",
     particleColor: "rgba(245, 158, 11, 0.65)",
     landmarkStyle: "market",
+    sitePhotoSrc: "/images/social/sites/case-05.jpg",
+    sitePhotoLabel: "실사 배경 · 한국민속촌 장터 어귀",
     zone1Title: "1구역 · 5일장 어귀",
     zone2Title: "2구역 · 공명첩 그림자",
     zone3Title: "3구역 · 장터 마당 & 정문 출구",
@@ -151,6 +167,8 @@ export const SITE_MAP_THEMES: Record<string, SiteMapTheme> = {
     particleKind: "mist",
     particleColor: "rgba(241, 245, 249, 0.72)",
     landmarkStyle: "harbor",
+    sitePhotoSrc: "/images/social/sites/case-06.jpg",
+    sitePhotoLabel: "실사 배경 · 강화도 광성보 전적비",
     zone1Title: "1구역 · 강화도 초지진",
     zone2Title: "2구역 · 위조 조약문·우정총국",
     zone3Title: "3구역 · 개혁 광장 & 나루터",
@@ -167,9 +185,47 @@ export const SITE_MAP_THEMES: Record<string, SiteMapTheme> = {
     particleKind: "newspaper",
     particleColor: "rgba(255, 255, 255, 0.85)",
     landmarkStyle: "independence",
+    sitePhotoSrc: "/images/social/sites/case-07.jpg",
+    sitePhotoLabel: "실사 배경 · 독립문과 근대 거리",
     zone1Title: "1구역 · 독립문 아치",
     zone2Title: "2구역 · 이권 그림자 중심",
     zone3Title: "3구역 · 만민 공동회 & 대한문",
+  },
+  "case-08": {
+    groundBg: "#e4e7ec",
+    zone1Tint: "rgba(30, 58, 95, 0.07)",
+    zone2Tint: "rgba(180, 83, 9, 0.1)",
+    zone3Tint: "rgba(31, 81, 63, 0.08)",
+    pathColor: "#c9d0da",
+    roofColor: "#334155",
+    accentColor: "#b45309",
+    entityCoreColor: "#c2410c",
+    particleKind: "spark",
+    particleColor: "rgba(251, 191, 36, 0.82)",
+    landmarkStyle: "tramway",
+    sitePhotoSrc: "/images/social/sites/case-08.jpg",
+    sitePhotoLabel: "실사 배경 · 옛 서울 전차 381호",
+    zone1Title: "1구역 · 경복궁 전등·전차역",
+    zone2Title: "2구역 · 교환선·철도 발원지",
+    zone3Title: "3구역 · 근대 학교 & 양옥 출구",
+  },
+  "case-09": {
+    groundBg: "#e1e3e6",
+    zone1Tint: "rgba(30, 58, 95, 0.08)",
+    zone2Tint: "rgba(155, 44, 44, 0.12)",
+    zone3Tint: "rgba(31, 81, 63, 0.08)",
+    pathColor: "#c6cad0",
+    roofColor: "#1e293b",
+    accentColor: "#9b2c2c",
+    entityCoreColor: "#dc2626",
+    particleKind: "ember",
+    particleColor: "rgba(248, 113, 113, 0.85)",
+    landmarkStyle: "memorial",
+    sitePhotoSrc: "/images/social/sites/case-09.jpg",
+    sitePhotoLabel: "실사 배경 · 덕수궁 중명전",
+    zone1Title: "1구역 · 현충문·손기정 기록관",
+    zone2Title: "2구역 · 을사늑약·헤이그 균열",
+    zone3Title: "3구역 · 항일 의병·만주 출구",
   },
 };
 

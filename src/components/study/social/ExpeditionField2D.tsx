@@ -256,6 +256,16 @@ function drawBackdrop(
     }
   } else if (theme.landmarkStyle === "independence") {
     ctx.strokeRect(-28, -94, 56, 18);
+  } else if (theme.landmarkStyle === "tramway") {
+    ctx.beginPath();
+    ctx.moveTo(-220, 48);
+    ctx.lineTo(220, 48);
+    ctx.moveTo(-220, 62);
+    ctx.lineTo(220, 62);
+    ctx.stroke();
+  } else if (theme.landmarkStyle === "memorial") {
+    ctx.strokeRect(-44, -104, 88, 22);
+    ctx.strokeRect(-28, -82, 56, 16);
   }
   ctx.restore();
 

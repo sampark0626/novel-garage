@@ -84,16 +84,22 @@ export function getSeniorSpeaker(
 }
 
 export function getEntitySpeaker(caseFile: SocialCaseFile): RpgSpeaker {
-  const isShadowVariant =
+  let avatarSrc = "/images/social/entity_archive.jpg";
+  if (caseFile.id === "case-08") {
+    avatarSrc = "/images/social/entity_modern_tram.jpg";
+  } else if (caseFile.id === "case-09") {
+    avatarSrc = "/images/social/entity_colonial_rift.jpg";
+  } else if (
     caseFile.id === "case-03" ||
     caseFile.id === "case-05" ||
-    caseFile.id === "case-07";
+    caseFile.id === "case-07"
+  ) {
+    avatarSrc = "/images/social/entity_shadow.jpg";
+  }
   return {
     name: caseFile.entityName,
     role: `이상현상 발원지 개체 · 위험도 ${caseFile.anomalyLevel}`,
-    avatarSrc: isShadowVariant
-      ? "/images/social/entity_shadow.jpg"
-      : "/images/social/entity_archive.jpg",
+    avatarSrc,
     mood: "entity",
   };
 }

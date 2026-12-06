@@ -93,10 +93,10 @@ export function TimelineRestoreView({
             <CalendarClock className="h-5 w-5 text-[#1e3a5f]" />
             <div>
               <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900">
-                연표 복원실 (1443 ~ 1897)
+                연표 복원실 (1443 ~ 1909)
               </h2>
               <p className="text-[14px] text-stone-600">
-                교과서 70~99쪽의 14대 핵심 사건을 오래된 것부터 순서대로 눌러 시간축을 복원하세요
+                교과서 70~113쪽의 {TIMELINE_EVENTS.length}대 핵심 사건을 오래된 것부터 순서대로 눌러 시간축을 복원하세요
               </p>
             </div>
           </div>
@@ -133,7 +133,7 @@ export function TimelineRestoreView({
             <span className="flex items-center gap-2">
               <CheckCircle2 className="h-4.5 w-4.5 text-emerald-700 shrink-0" />
               <span>
-                1443년 훈민정음부터 1897년 대한 제국까지 전체 연표 복원 완료 (이번 점수{" "}
+                1443년 훈민정음부터 1909년 안중근 의거까지 전체 연표 복원 완료 (이번 점수{" "}
                 {Math.max(0, 100 - mistakesCount * 5)}점)
               </span>
             </span>
@@ -293,7 +293,7 @@ export function MockExamView({
                 실전 모의고사 (20문항 종합 평가)
               </h2>
               <p className="text-[14px] text-stone-600">
-                7개 사적 현장의 핵심 문제와 교과서 OX 함정에서 무작위로 20문항을 출제합니다
+                {SOCIAL_CASE_FILES.length}개 사적 현장의 핵심 문제와 교과서 OX 함정에서 무작위로 20문항을 출제합니다
               </p>
             </div>
           </div>
@@ -510,7 +510,7 @@ export function ArchiveDexView({
                 핵심 개념 장비함 · 내 탐사일지 · 기밀 도감
               </h2>
               <p className="text-[14px] text-stone-600">
-                고정 개념 아이템 21종, 내가 직접 완료한 탐사일지 기록, 시험 직전 기밀 개념 카드 20장을 모아 복습합니다
+                고정 개념 아이템 {ALL_FIXED_ITEMS.length}종, 내가 직접 완료한 탐사일지 기록, 시험 직전 기밀 개념 카드 {ALL_ARCHIVE_CARDS.length}장을 모아 복습합니다
               </p>
             </div>
           </div>
@@ -586,7 +586,7 @@ export function ArchiveDexView({
             aria-label="사건 단원 필터"
             className="h-10 rounded-xl border border-stone-200 bg-white px-3 text-[14px] text-stone-800"
           >
-            <option value="all">전체 7개 현장 보기</option>
+            <option value="all">전체 {SOCIAL_CASE_FILES.length}개 현장 보기</option>
             {SOCIAL_CASE_FILES.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.code} · {c.pageRange}

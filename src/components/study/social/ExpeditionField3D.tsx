@@ -22,10 +22,21 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { CaseDrillRunner } from "@/components/study/social/CaseDrills";
 import { RpgDialogueBox } from "@/components/study/social/RpgDialogueBox";
 import { SeniorMarginNotes } from "@/components/study/social/SeniorMarginNotes";
 import { Button } from "@/components/ui/button";
+import {
+  createEerieBossTextures,
+  createFloorVortexTexture,
+  createHanokWallTextures,
+  createStoneCourtyardTextures,
+} from "@/lib/study/social-3d-textures";
 import { getSiteMapTheme } from "@/lib/study/social-map-data";
 import {
   getEntitySpeaker,
@@ -132,6 +143,8 @@ const CASE_SKY_HEX: Record<string, number> = {
   "case-05": 0xe8dec8,
   "case-06": 0xcfd9e2,
   "case-07": 0xd7ded8,
+  "case-08": 0xcad4de,
+  "case-09": 0xc4ccd4,
 };
 
 function buildHumanoidMesh(
@@ -326,6 +339,7 @@ export function ExpeditionField3D({
   const [entryItem] = caseFile.fixedItems;
   const { seniorLog } = caseFile;
   const theme = getSiteMapTheme(caseFile.id);
+  const entityPortraitSrc = getEntitySpeaker(caseFile).avatarSrc;
 
   const gateQ1 = bundle.entry[0];
   const gateQ2 = bundle.entry[1];
@@ -740,16 +754,77 @@ export function ExpeditionField3D({
 
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 1.04;
 
     const scene = new THREE.Scene();
     const skyHex = CASE_SKY_HEX[caseFile.id] ?? 0xdbe4ee;
     scene.background = new THREE.Color(skyHex);
-    scene.fog = new THREE.FogExp2(skyHex, 0.017);
+    scene.fog = new THREE.FogExp2(skyHex, 0.0075);
 
-    const camera = new THREE.PerspectiveCamera(56, 16 / 9, 0.1, 140);
+    // PBR Image-Based Lighting (RoomEnvironment + PMREMGenerator, Threejs-realistic-rendering pattern)
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRT = pmrem.fromScene(roomEnv, 0.04);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = 0.28;
+
+    const camera = new THREE.PerspectiveCamera(56, 16 / 9, 0.1, 180);
     scene.add(camera);
+
+    // Optional HDR Post-Processing (EffectComposer + UnrealBloomPass + OutputPass)
+    // High luminance threshold (>1.15) blooms only emissive anomaly glow, keeping stone flagstones & photos razor-sharp.
+    let composer: EffectComposer | null = null;
+    let bloomPass: UnrealBloomPass | null = null;
+    try {
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(960, 540),
+        0.26,
+        0.42,
+        1.15
+      );
+      composer.addPass(bloomPass);
+      composer.addPass(new OutputPass());
+    } catch {
+      composer = null;
+      bloomPass = null;
+    }
+
+    // Real Historical Site Photograph Loader (Panorama + Heritage Murals)
+    const texLoader = new THREE.TextureLoader();
+    const panoTex = texLoader.load(theme.sitePhotoSrc);
+    panoTex.colorSpace = THREE.SRGBColorSpace;
+    panoTex.wrapS = THREE.RepeatWrapping;
+    panoTex.repeat.set(3, 1);
+
+    const muralTex = texLoader.load(theme.sitePhotoSrc);
+    muralTex.colorSpace = THREE.SRGBColorSpace;
+
+    const entityPortraitTex = texLoader.load(entityPortraitSrc);
+    entityPortraitTex.colorSpace = THREE.SRGBColorSpace;
+
+    // 360-degree Real Historical Site Panorama Horizon Cylinder
+    const panoMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(46, 46, 22, 48, 1, true),
+      new THREE.MeshBasicMaterial({
+        map: panoTex,
+        color: 0xd8d8dc,
+        side: THREE.BackSide,
+        fog: false,
+      })
+    );
+    panoMesh.position.y = 9.2;
+    scene.add(panoMesh);
+
+    // Procedural PBR Granite Stone / Hanok Brick / Eerie Boss Textures
+    const stoneTex = createStoneCourtyardTextures(theme.groundBg, 14, 8);
+    const pathTex = createStoneCourtyardTextures(theme.pathColor, 12, 2);
+    const wallTex = createHanokWallTextures(10, 1);
+    const eerieTex = createEerieBossTextures(theme.accentColor);
+    const vortexTex = createFloorVortexTexture();
 
     // First-person held brass compass prop attached to camera
     const fpCompassGroup = new THREE.Group();
@@ -775,10 +850,10 @@ export function ExpeditionField3D({
     fpCompassGroup.visible = false;
     camera.add(fpCompassGroup);
 
-    // Lighting
-    const hemi = new THREE.HemisphereLight(0xfffbeb, 0x475569, 0.95);
+    // Lighting (balanced courtyard daylight + dramatic shadow depth)
+    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.52);
     scene.add(hemi);
-    const dirLight = new THREE.DirectionalLight(0xfff7ed, 1.25);
+    const dirLight = new THREE.DirectionalLight(0xfff7ed, 0.88);
     dirLight.position.set(14, 26, 16);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(1024, 1024);
@@ -792,10 +867,16 @@ export function ExpeditionField3D({
     bossLight.position.set(0, 2.8, 0);
     scene.add(bossLight);
 
-    // Ground & Main Courtyard Road
+    // Ground & Main Courtyard Road with PBR Stone Flagstone Maps
     const groundMat = new THREE.MeshStandardMaterial({
-      color: theme.groundBg,
-      roughness: 0.92,
+      color: 0xbcb6ac,
+      map: stoneTex.map,
+      bumpMap: stoneTex.bumpMap,
+      bumpScale: 0.14,
+      roughnessMap: stoneTex.roughnessMap,
+      roughness: 0.94,
+      metalness: 0.02,
+      envMapIntensity: 0.25,
     });
     const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(58, 32), groundMat);
     groundMesh.rotation.x = -Math.PI / 2;
@@ -803,8 +884,13 @@ export function ExpeditionField3D({
     scene.add(groundMesh);
 
     const pathMat = new THREE.MeshStandardMaterial({
-      color: theme.pathColor,
-      roughness: 0.85,
+      color: 0xa8a298,
+      map: pathTex.map,
+      bumpMap: pathTex.bumpMap,
+      bumpScale: 0.1,
+      roughness: 0.9,
+      metalness: 0.03,
+      envMapIntensity: 0.3,
     });
     const mainRoad = new THREE.Mesh(new THREE.BoxGeometry(44, 0.06, 4.4), pathMat);
     mainRoad.position.set(0, 0.02, 0);
@@ -819,9 +905,18 @@ export function ExpeditionField3D({
       scene.add(strip);
     });
 
-    // Architectural Korean Perimeter Walls & Pillars
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.85 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: theme.roofColor, roughness: 0.6 });
+    // Architectural Korean Perimeter Walls & Pillars with PBR Brick Maps
+    const wallMat = new THREE.MeshStandardMaterial({
+      map: wallTex.map,
+      bumpMap: wallTex.bumpMap,
+      bumpScale: 0.07,
+      roughness: 0.82,
+    });
+    const roofMat = new THREE.MeshStandardMaterial({
+      color: theme.roofColor,
+      roughness: 0.55,
+      metalness: 0.12,
+    });
     const northWall = new THREE.Mesh(new THREE.BoxGeometry(49, 2.2, 0.7), wallMat);
     northWall.position.set(0, 1.1, -12);
     northWall.castShadow = true;
@@ -837,9 +932,38 @@ export function ExpeditionField3D({
     southWall.receiveShadow = true;
     scene.add(southWall);
 
+    // 3 Museum-Grade Framed Real Historical Site Photo Murals along North Courtyard (Threejs-museum pattern)
+    const frameWoodMat = new THREE.MeshStandardMaterial({
+      color: 0x292524,
+      roughness: 0.55,
+      metalness: 0.15,
+    });
+    const muralMat = new THREE.MeshStandardMaterial({
+      map: muralTex,
+      roughness: 0.48,
+      metalness: 0.05,
+    });
+    const muralLightMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
+    [-14.2, 0, 14.2].forEach((mx) => {
+      const backing = new THREE.Mesh(new THREE.BoxGeometry(7.8, 4.1, 0.25), frameWoodMat);
+      backing.position.set(mx, 4.5, -11.5);
+      backing.castShadow = true;
+      const photo = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 3.6), muralMat);
+      photo.position.set(mx, 4.5, -11.35);
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.32, 0.85), roofMat);
+      canopy.position.set(mx, 6.65, -11.3);
+      const barLight = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.08, 0.12), muralLightMat);
+      barLight.position.set(mx, 6.45, -11.05);
+      scene.add(backing, photo, canopy, barLight);
+    });
+
     // Decorative lanterns / stone pillars along courtyard edges
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.75 });
-    const glowBulbMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.72 });
+    const glowBulbMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 1.5,
+    });
     [-20, -10, 0, 10, 20].forEach((lx) => {
       [-10.4, 10.4].forEach((lz) => {
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.2, 0.45), pillarMat);
@@ -852,14 +976,14 @@ export function ExpeditionField3D({
       });
     });
 
-    // Landmark centerpiece on north courtyard wall tailored to era
+    // Landmark centerpiece on north courtyard tailored to era
     if (theme.landmarkStyle === "independence") {
       const archL = new THREE.Mesh(new THREE.BoxGeometry(1.2, 4.2, 1.2), wallMat);
-      archL.position.set(0, 2.1, -10.8);
+      archL.position.set(-2.25, 2.1, -10.3);
       const archR = new THREE.Mesh(new THREE.BoxGeometry(1.2, 4.2, 1.2), wallMat);
-      archR.position.set(4.5, 2.1, -10.8);
+      archR.position.set(2.25, 2.1, -10.3);
       const archTop = new THREE.Mesh(new THREE.BoxGeometry(6.2, 1.1, 1.4), wallMat);
-      archTop.position.set(2.25, 4.6, -10.8);
+      archTop.position.set(0, 4.6, -10.3);
       scene.add(archL, archR, archTop);
     } else if (theme.landmarkStyle === "fortress" || theme.landmarkStyle === "hwaseong") {
       for (let bx = -18; bx <= 18; bx += 4) {
@@ -867,6 +991,35 @@ export function ExpeditionField3D({
         merlon.position.set(bx, 2.8, -12);
         scene.add(merlon);
       }
+    } else if (theme.landmarkStyle === "tramway") {
+      const railMat = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        metalness: 0.78,
+        roughness: 0.3,
+      });
+      [-0.75, 0.75].forEach((rz) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(44, 0.09, 0.14), railMat);
+        rail.position.set(0, 0.08, rz);
+        scene.add(rail);
+      });
+      [-16, -6, 6, 16].forEach((px) => {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 5.2, 8), railMat);
+        pole.position.set(px, 2.6, -2.5);
+        scene.add(pole);
+      });
+    } else if (theme.landmarkStyle === "memorial") {
+      const torchMat = new THREE.MeshStandardMaterial({
+        color: 0xf97316,
+        emissive: 0xef4444,
+        emissiveIntensity: 1.7,
+      });
+      [-9, 9].forEach((px) => {
+        const mon = new THREE.Mesh(new THREE.BoxGeometry(1.1, 3.6, 1.1), pillarMat);
+        mon.position.set(px, 1.8, -9.8);
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.75, 8), torchMat);
+        flame.position.set(px, 4.0, -9.8);
+        scene.add(mon, flame);
+      });
     }
 
     // 3D Energy Barriers (Zone 1->2 & Zone 2->3)
@@ -900,25 +1053,158 @@ export function ExpeditionField3D({
     const barrier1Mesh = createBarrierMesh(BARRIER1_X);
     const barrier2Mesh = createBarrierMesh(BARRIER2_X);
 
-    // Boss Anomaly Entity (center Zone 2)
+    // Uncanny / Eerie Multi-Part 3D Anomaly Entity (center Zone 2)
+    const vortexDecal = new THREE.Mesh(
+      new THREE.PlaneGeometry(8.2, 8.2),
+      new THREE.MeshBasicMaterial({
+        map: vortexTex,
+        transparent: true,
+        depthWrite: false,
+      })
+    );
+    vortexDecal.rotation.x = -Math.PI / 2;
+    vortexDecal.position.set(0, 0.045, 0);
+    scene.add(vortexDecal);
+
     const bossGroup = new THREE.Group();
-    bossGroup.position.set(0, 2.3, 0);
+    bossGroup.position.set(0, 2.4, 0);
+
     const bossCoreMat = new THREE.MeshStandardMaterial({
-      color: 0x9b2c2c,
+      color: 0x1c1917,
       emissive: 0xdc2626,
-      emissiveIntensity: 0.7,
+      emissiveIntensity: 1.35,
       roughness: 0.25,
+      metalness: 0.35,
     });
-    const bossCore = new THREE.Mesh(new THREE.IcosahedronGeometry(1.05, 0), bossCoreMat);
+    const bossCore = new THREE.Mesh(
+      new THREE.TorusKnotGeometry(0.56, 0.16, 60, 10, 2, 3),
+      bossCoreMat
+    );
+
+    // Billboarded Eerie Entity Veil Portrait + Rotating 3-Eye Spectral Halo
+    const bossBillboardGroup = new THREE.Group();
+    const portraitMat = new THREE.MeshStandardMaterial({
+      map: entityPortraitTex,
+      alphaMap: eerieTex.veilAlphaMap,
+      emissiveMap: entityPortraitTex,
+      emissive: 0xffffff,
+      emissiveIntensity: 0.42,
+      transparent: true,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      roughness: 0.5,
+    });
+    const bossPortraitPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.6, 2.6),
+      portraitMat
+    );
+    const sigilMat = new THREE.MeshBasicMaterial({
+      map: eerieTex.sigilMap,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const bossSigilPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.8, 3.8),
+      sigilMat
+    );
+    bossSigilPlane.position.z = -0.14;
+    bossBillboardGroup.add(bossSigilPlane, bossPortraitPlane);
+
     const ring1 = new THREE.Mesh(
-      new THREE.TorusGeometry(1.75, 0.08, 12, 36),
-      new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+      new THREE.TorusGeometry(1.78, 0.06, 12, 36),
+      new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 1.4,
+      })
     );
     const ring2 = new THREE.Mesh(
-      new THREE.TorusGeometry(2.25, 0.07, 12, 36),
-      new THREE.MeshBasicMaterial({ color: 0xef4444 })
+      new THREE.TorusGeometry(2.3, 0.055, 12, 36),
+      new THREE.MeshStandardMaterial({
+        color: 0xef4444,
+        emissive: 0xdc2626,
+        emissiveIntensity: 1.6,
+      })
     );
-    bossGroup.add(bossCore, ring1, ring2);
+
+    // 8 Writhing Procedural Dark-Ink Tentacles
+    const tentacleMat = new THREE.MeshStandardMaterial({
+      color: 0x111827,
+      emissive: 0x7f1d1d,
+      emissiveIntensity: 0.6,
+      roughness: 0.3,
+      metalness: 0.4,
+    });
+    const tentacleTipMat = new THREE.MeshStandardMaterial({
+      color: 0xf87171,
+      emissive: 0xef4444,
+      emissiveIntensity: 1.85,
+    });
+    const tentacles: Array<{
+      pivot: THREE.Group;
+      segments: THREE.Group[];
+      baseAngle: number;
+    }> = [];
+    const SEG_COUNT = 5;
+    for (let t = 0; t < 8; t++) {
+      const baseAngle = (Math.PI * 2 * t) / 8;
+      const pivot = new THREE.Group();
+      pivot.rotation.y = baseAngle;
+      const segments: THREE.Group[] = [];
+      let parentNode: THREE.Object3D = pivot;
+      for (let s = 0; s < SEG_COUNT; s++) {
+        const segPivot = new THREE.Group();
+        segPivot.position.set(s === 0 ? 0.55 : 0.46, 0, 0);
+        const rTop = 0.14 - s * 0.022;
+        const rBot = 0.16 - s * 0.022;
+        const limb = new THREE.Mesh(
+          new THREE.CylinderGeometry(rTop, rBot, 0.5, 8),
+          tentacleMat
+        );
+        limb.rotation.z = Math.PI / 2;
+        limb.position.x = 0.23;
+        segPivot.add(limb);
+        if (s === SEG_COUNT - 1) {
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), tentacleTipMat);
+          tip.position.x = 0.5;
+          segPivot.add(tip);
+        }
+        parentNode.add(segPivot);
+        segments.push(segPivot);
+        parentNode = segPivot;
+      }
+      bossGroup.add(pivot);
+      tentacles.push({ pivot, segments, baseAngle });
+    }
+
+    // Floating Jagged Seal Shards & Orbiting Glowing Spectral Eyes
+    const shardMat = new THREE.MeshStandardMaterial({
+      color: 0x451a03,
+      emissive: 0xb91c1c,
+      emissiveIntensity: 0.9,
+      roughness: 0.35,
+    });
+    const bossShards: THREE.Mesh[] = [];
+    for (let i = 0; i < 8; i++) {
+      const sh = new THREE.Mesh(new THREE.TetrahedronGeometry(0.24, 0), shardMat);
+      bossGroup.add(sh);
+      bossShards.push(sh);
+    }
+
+    const eyeOrbMat = new THREE.MeshStandardMaterial({
+      color: 0xfef08a,
+      emissive: 0xf97316,
+      emissiveIntensity: 1.9,
+    });
+    const bossEyeOrbs: THREE.Mesh[] = [];
+    for (let i = 0; i < 4; i++) {
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), eyeOrbMat);
+      bossGroup.add(orb);
+      bossEyeOrbs.push(orb);
+    }
+
+    bossGroup.add(bossCore, bossBillboardGroup, ring1, ring2);
     scene.add(bossGroup);
 
     // Player 3D Character (요원 준선)
@@ -1110,13 +1396,21 @@ export function ExpeditionField3D({
       life: number;
     }> = [];
 
-    // ResizeObserver for crisp responsive sizing
+    // ResizeObserver for crisp responsive sizing (Renderer + Bloom Composer)
     function syncSize() {
       if (!container) return;
       const w = Math.max(260, container.clientWidth);
       const h = Math.max(150, Math.round((w * 9) / 16));
-      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
+      if (composer) {
+        composer.setPixelRatio(dpr);
+        composer.setSize(w, h);
+      }
+      if (bloomPass) {
+        bloomPass.setSize(w, h);
+      }
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     }
@@ -1385,15 +1679,64 @@ export function ExpeditionField3D({
         }
       });
 
-      // Animate Boss Vortex + Objective Beacon + Nodes
-      bossCore.rotation.y += dt * (st.barrier2Open ? 0.4 : 1.9);
-      bossCore.rotation.x += dt * 0.8;
+      // Animate Uncanny Boss Vortex + Writhing Tentacles + Objective Beacon + Nodes
+      bossCore.rotation.y += dt * (st.barrier2Open ? 0.45 : 2.1);
+      bossCore.rotation.x += dt * 0.9;
+      bossSigilPlane.rotation.z -= dt * (st.barrier2Open ? 0.25 : 0.95);
+      bossBillboardGroup.lookAt(
+        camera.position.x,
+        bossGroup.position.y,
+        camera.position.z
+      );
       ring1.rotation.z += dt * 1.4;
       ring1.rotation.x = Math.PI * 0.35;
       ring2.rotation.y -= dt * 1.7;
-      bossGroup.scale.setScalar(st.barrier2Open ? 0.52 : 1 + Math.sin(tSec * 3) * 0.06);
-      bossCoreMat.color.setHex(st.barrier2Open ? 0x1f513f : 0x9b2c2c);
+      vortexDecal.rotation.z += dt * (st.barrier2Open ? 0.15 : 0.65);
+
+      bossGroup.position.y = 2.4 + Math.sin(tSec * 2.2) * 0.18;
+      bossGroup.scale.setScalar(
+        st.barrier2Open ? 0.48 : 1 + Math.sin(tSec * 3.1) * 0.06
+      );
       bossCoreMat.emissive.setHex(st.barrier2Open ? 0x10b981 : 0xdc2626);
+      bossCoreMat.emissiveIntensity = st.barrier2Open ? 0.7 : 1.35;
+      bossLight.color.setHex(st.barrier2Open ? 0x10b981 : 0xdc2626);
+      bossLight.intensity = st.barrier2Open
+        ? 1.1
+        : 2.1 + Math.sin(tSec * 11) * 0.45 + Math.sin(tSec * 23) * 0.22;
+
+      const tentacleSpread = st.barrier2Open ? 0.25 : 1;
+      tentacles.forEach(({ pivot, segments, baseAngle }, ti) => {
+        pivot.rotation.y =
+          baseAngle + Math.sin(tSec * 1.3 + ti) * 0.18 * tentacleSpread;
+        segments.forEach((seg, si) => {
+          seg.rotation.z =
+            Math.sin(tSec * 3.2 + ti * 0.9 + si * 0.65) * 0.34 * tentacleSpread;
+          seg.rotation.y =
+            Math.cos(tSec * 2.5 + ti * 1.1 + si * 0.5) * 0.22 * tentacleSpread;
+        });
+      });
+
+      bossShards.forEach((sh, i) => {
+        const ang = tSec * (1.1 + (i % 3) * 0.25) + (i * Math.PI * 2) / bossShards.length;
+        const rad = 2.0 + (i % 2) * 0.45;
+        sh.position.set(
+          Math.cos(ang) * rad,
+          Math.sin(tSec * 2.4 + i) * 0.75,
+          Math.sin(ang) * rad
+        );
+        sh.rotation.x += dt * 1.8;
+        sh.rotation.y += dt * 2.2;
+      });
+
+      bossEyeOrbs.forEach((orb, i) => {
+        const ang = -tSec * 1.9 + (i * Math.PI) / 2;
+        orb.position.set(
+          Math.cos(ang) * 1.55,
+          0.55 + Math.sin(tSec * 3.5 + i * 1.3) * 0.42,
+          Math.sin(ang) * 1.55
+        );
+        orb.visible = !st.barrier2Open;
+      });
 
       let activeObjectiveNode: WorldNodeSpec | null = null;
       st.worldNodes.forEach((spec) => {
@@ -1592,7 +1935,11 @@ export function ExpeditionField3D({
         camera.lookAt(p.x + fx * 2.4, 1.35, p.z + fz * 2.4);
       }
 
-      renderer.render(scene, camera);
+      if (composer) {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
 
       // Draw crisp 2D Mini-Radar overlay
       const radar = radarCanvasRef.current;
@@ -1661,10 +2008,33 @@ export function ExpeditionField3D({
       canvas.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
+      composer?.dispose();
+      panoTex.dispose();
+      muralTex.dispose();
+      entityPortraitTex.dispose();
+      stoneTex.dispose();
+      pathTex.dispose();
+      wallTex.dispose();
+      eerieTex.dispose();
+      vortexTex.dispose();
+      envRT.dispose();
+      roomEnv.dispose();
+      pmrem.dispose();
       disposeObjectTree(scene);
       renderer.dispose();
     };
-  }, [caseFile.id, onUnlockFixedItem, openNodeModal, theme.groundBg, theme.landmarkStyle, theme.pathColor, theme.roofColor]);
+  }, [
+    caseFile.id,
+    entityPortraitSrc,
+    onUnlockFixedItem,
+    openNodeModal,
+    theme.accentColor,
+    theme.groundBg,
+    theme.landmarkStyle,
+    theme.pathColor,
+    theme.roofColor,
+    theme.sitePhotoSrc,
+  ]);
 
   const handleSmartAction = useCallback(() => {
     const p = playerStateRef.current;
@@ -2011,8 +2381,13 @@ export function ExpeditionField3D({
         )}
 
         {/* Quick View Hint Pill Top Left */}
-        <div className="pointer-events-none absolute top-2.5 left-2.5 rounded-lg bg-stone-950/65 px-2.5 py-1 text-[13px] font-semibold text-white">
-          {cameraView === "first" ? "1인칭 시점 · 드래그로 둘러보기" : "3인칭 추적 · 드래그 시점 회전"}
+        <div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-col gap-1">
+          <div className="rounded-lg bg-stone-950/70 px-2.5 py-1 text-[13px] font-semibold text-white">
+            {cameraView === "first" ? "1인칭 시점 · 드래그로 둘러보기" : "3인칭 추적 · 드래그 시점 회전"}
+          </div>
+          <div className="rounded-lg bg-stone-950/60 px-2.5 py-0.5 text-[12px] font-medium text-amber-200 hidden sm:block">
+            {theme.sitePhotoLabel} · PBR + Bloom 3D
+          </div>
         </div>
 
         {exitRitualDone && !activeModal && (

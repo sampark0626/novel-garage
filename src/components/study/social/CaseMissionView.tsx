@@ -32,6 +32,7 @@ import { ExpeditionField3D } from "@/components/study/social/ExpeditionField3D";
 import { RpgDialogueBox } from "@/components/study/social/RpgDialogueBox";
 import { SeniorMarginNotes } from "@/components/study/social/SeniorMarginNotes";
 import { Button } from "@/components/ui/button";
+import { SOCIAL_CASE_FILES } from "@/lib/study/social-grade5-data";
 import {
   getJunseonSpeaker,
   getSeniorSpeaker,
@@ -1282,7 +1283,7 @@ export function CaseMissionView({
                 className="h-11 rounded-xl bg-emerald-800 text-white px-6 font-semibold hover:bg-emerald-900"
               >
                 <Stamp className="h-4 w-4" />
-                <span>7개 유적지 전원 봉인 완료! 본부 수료증 확인</span>
+                <span>{SOCIAL_CASE_FILES.length}개 유적지 전원 봉인 완료! 본부 수료증 확인</span>
               </Button>
             )}
           </div>

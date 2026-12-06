@@ -295,7 +295,7 @@ export function SocialAnomalyHQ() {
     (progress.masteredQuestionIds.length / ALL_QUESTIONS.length) * 100
   );
 
-  const allSevenSealed =
+  const allCasesSealed =
     progress.sealedCases.length === SOCIAL_CASE_FILES.length;
 
   const firstUnsealedCase =
@@ -325,7 +325,7 @@ export function SocialAnomalyHQ() {
               한국사 이상현상 연구원 · 조선~대한제국 분소
             </h1>
             <p className="text-[14px] text-stone-600">
-              담당 요원: 준선 · 유적지 진입 관문 · 발원지 개체 조우 · 실종자 구조 출동 본부 (70~99쪽)
+              담당 요원: 준선 · 유적지 진입 관문 · 발원지 개체 조우 · 실종자 구조 출동 본부 (70~113쪽)
             </p>
           </div>
 
@@ -371,7 +371,7 @@ export function SocialAnomalyHQ() {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-[13px] text-stone-600">
-            유적지를 다시 출동할 때마다 퀴즈 문제와 실종자가 새롭게 바뀌며 핵심 개념 아이템 21종을 모을 수 있습니다
+            유적지를 다시 출동할 때마다 퀴즈 문제와 실종자가 새롭게 바뀌며 핵심 개념 아이템 {ALL_FIXED_ITEMS.length}종을 모을 수 있습니다
           </p>
           <div className="flex items-center gap-3">
             {firstUnsealedCase && !selectedCase && (
@@ -405,7 +405,7 @@ export function SocialAnomalyHQ() {
         </div>
       </section>
 
-      {allSevenSealed && !selectedCase && (
+      {allCasesSealed && !selectedCase && (
         <section
           aria-label="전체 유적지 봉인 명예 수료증"
           className="rounded-2xl border-2 border-emerald-500 bg-emerald-50/70 p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4"
@@ -413,13 +413,13 @@ export function SocialAnomalyHQ() {
           <div className="space-y-1">
             <p className="inline-flex items-center gap-1.5 text-[13px] font-bold text-emerald-900">
               <Stamp className="h-4 w-4" />
-              <span>한국사 이상현상 연구원 · 조선~대한제국 분소 명예 수료증</span>
+              <span>한국사 이상현상 연구원 · 조선~항일의병 분소 명예 수료증</span>
             </p>
             <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900">
-              7개 사적 유적지 전원 봉인 및 {progress.collectedItemIds.length}종 핵심 개념 장비 수집 완료
+              {SOCIAL_CASE_FILES.length}개 사적 유적지 전원 봉인 및 {progress.collectedItemIds.length}종 핵심 개념 장비 수집 완료
             </h2>
             <p className="text-[14px] text-stone-700 tabular-nums">
-              지금까지 {progress.rescuedPeopleTotal}명의 실종자를 구조했고, 전체 105문항 중 {progress.masteredQuestionIds.length}문항을 해독했습니다. 남은 미해독 개념에 재출동하거나 연표·실전 모의고사로 100점을 다져 보세요
+              지금까지 {progress.rescuedPeopleTotal}명의 실종자를 구조했고, 전체 {ALL_QUESTIONS.length}문항 중 {progress.masteredQuestionIds.length}문항을 해독했습니다. 남은 미해독 개념에 재출동하거나 연표·실전 모의고사로 100점을 다져 보세요
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -521,7 +521,7 @@ export function SocialAnomalyHQ() {
 
           {activeTab === "cases" && (
             <section
-              aria-label="7개 사적 이상 유적지"
+              aria-label={`${SOCIAL_CASE_FILES.length}개 사적 이상 유적지`}
               className="grid grid-cols-1 md:grid-cols-2 gap-5"
             >
               {SOCIAL_CASE_FILES.map((c) => {
