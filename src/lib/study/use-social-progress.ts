@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { PlayerExpeditionLog } from "./social-types";
 
 export interface CaseStepProgress {
   guidelinesRead: boolean;
@@ -28,6 +29,7 @@ export interface SocialStudyProgress {
   masteredQuestionIds: string[];
   caseRunCounts: Record<string, number>;
   rescuedPeopleTotal: number;
+  expeditionLogs: PlayerExpeditionLog[];
 }
 
 export const DEFAULT_SOCIAL_PROGRESS: SocialStudyProgress = {
@@ -43,6 +45,7 @@ export const DEFAULT_SOCIAL_PROGRESS: SocialStudyProgress = {
   masteredQuestionIds: [],
   caseRunCounts: {},
   rescuedPeopleTotal: 0,
+  expeditionLogs: [],
 };
 
 const STORAGE_KEY = "junovel_study_social_g5_2";
@@ -127,6 +130,17 @@ function normalizeProgress(raw: unknown): SocialStudyProgress {
       Number.isFinite(obj.rescuedPeopleTotal)
         ? Math.max(0, Math.floor(obj.rescuedPeopleTotal))
         : 0,
+    expeditionLogs: Array.isArray(obj.expeditionLogs)
+      ? obj.expeditionLogs
+          .filter(
+            (l): l is PlayerExpeditionLog =>
+              Boolean(l) &&
+              typeof l === "object" &&
+              typeof (l as PlayerExpeditionLog).id === "string" &&
+              typeof (l as PlayerExpeditionLog).caseId === "string"
+          )
+          .slice(0, 25)
+      : [],
   };
 }
 
@@ -194,6 +208,17 @@ function mergeProgress(
       local.rescuedPeopleTotal,
       remote.rescuedPeopleTotal
     ),
+    expeditionLogs: (() => {
+      const seenIds = new Set<string>();
+      const merged: PlayerExpeditionLog[] = [];
+      for (const item of [...local.expeditionLogs, ...remote.expeditionLogs]) {
+        if (!seenIds.has(item.id)) {
+          seenIds.add(item.id);
+          merged.push(item);
+        }
+      }
+      return merged.slice(0, 25);
+    })(),
   };
 }
 

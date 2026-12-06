@@ -9,9 +9,12 @@ import {
   ChevronDown,
   ChevronUp,
   Compass,
+  DoorOpen,
   FileText,
   Lock,
+  LogOut,
   RefreshCw,
+  ScrollText,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -26,14 +29,18 @@ import {
   selectExpeditionQuizzes,
   type ExpeditionRunBundle,
 } from "@/lib/study/social-rotation";
-import type { CaseQuestion, SocialCaseFile } from "@/lib/study/social-types";
+import type {
+  CaseQuestion,
+  PlayerExpeditionLogEntry,
+  SocialCaseFile,
+} from "@/lib/study/social-types";
 import type {
   CaseStepProgress,
   SocialStudyProgress,
 } from "@/lib/study/use-social-progress";
 import { cn } from "@/lib/utils";
 
-type ExpeditionStage = "entry" | "entity" | "rescue" | "complete";
+type ExpeditionStage = "briefing" | "entry" | "entity" | "rescue" | "complete";
 
 interface NextCaseSummary {
   id: string;
@@ -56,7 +63,8 @@ interface CaseMissionViewProps {
   onCompleteExpedition: (
     score: number,
     total: number,
-    rescuedCount: number
+    rescuedCount: number,
+    runEntries: PlayerExpeditionLogEntry[]
   ) => void;
 }
 
@@ -210,17 +218,19 @@ export function CaseMissionView({
     )
   );
 
-  const [stage, setStage] = useState<ExpeditionStage>("entry");
-  const [showGuidelines, setShowGuidelines] = useState(
-    !stepProgress.guidelinesRead
-  );
+  const [stage, setStage] = useState<ExpeditionStage>("briefing");
+  const [showGuidelines, setShowGuidelines] = useState(false);
   const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [entryRitualDone, setEntryRitualDone] = useState(false);
   const [entityItemActivated, setEntityItemActivated] = useState(false);
+  const [exitRitualDone, setExitRitualDone] = useState(false);
+  const [exitAttemptWarning, setExitAttemptWarning] = useState(false);
   const [replayDrillOpen, setReplayDrillOpen] = useState(
     () => !stepProgress.drillCleared
   );
 
   const [entryItem, entityItem, rescueItem] = caseFile.fixedItems;
+  const { seniorLog } = caseFile;
 
   const caseMasteredCount = caseFile.questions.filter((q) =>
     progress.masteredQuestionIds.includes(q.id)
@@ -241,13 +251,30 @@ export function CaseMissionView({
     onAnswerQuestion(q, isCorrect);
   }
 
-  const entryDone = bundle.entry.every((q) => answers[q.id] !== undefined);
+  const entryQuizzesDone = bundle.entry.every(
+    (q) => answers[q.id] !== undefined
+  );
+  const entryDone = entryQuizzesDone && entryRitualDone;
   const entityQuizzesDone = bundle.entity.every(
     (q) => answers[q.id] !== undefined
   );
   const drillDone = stepProgress.drillCleared;
   const entityReadyToAdvance = entityQuizzesDone && drillDone;
-  const rescueDone = bundle.rescue.every((q) => answers[q.id] !== undefined);
+  const rescueQuizzesDone = bundle.rescue.every(
+    (q) => answers[q.id] !== undefined
+  );
+  const rescueDone = rescueQuizzesDone && exitRitualDone;
+
+  const exitChoices =
+    runSeed % 2 === 0
+      ? [
+          { text: seniorLog.exitProtocol, isTrueExit: true },
+          { text: seniorLog.exitTrapOption, isTrueExit: false },
+        ]
+      : [
+          { text: seniorLog.exitTrapOption, isTrueExit: false },
+          { text: seniorLog.exitProtocol, isTrueExit: true },
+        ];
 
   const runScore = bundle.allSix.reduce(
     (sum, q) => (answers[q.id] === q.correctIndex ? sum + 1 : sum),
@@ -257,6 +284,12 @@ export function CaseMissionView({
     (sum, q) => (answers[q.id] === q.correctIndex ? sum + 1 : sum),
     0
   );
+
+  function handleProceedToEntry() {
+    if (!stepProgress.guidelinesRead) onReadGuidelines();
+    setStage("entry");
+    scrollTopSmooth();
+  }
 
   function handleProceedToEntity() {
     onUnlockFixedItem(entryItem.id);
@@ -273,7 +306,18 @@ export function CaseMissionView({
 
   function handleFinishRun() {
     onUnlockFixedItem(rescueItem.id);
-    onCompleteExpedition(runScore, bundle.allSix.length, rescuedThisRun);
+    const runEntries: PlayerExpeditionLogEntry[] = bundle.allSix.map((q) => ({
+      phase: q.phase,
+      conceptTitle: q.conceptTitle,
+      teachingPoint: q.teachingPoint,
+      isCorrect: answers[q.id] === q.correctIndex,
+    }));
+    onCompleteExpedition(
+      runScore,
+      bundle.allSix.length,
+      rescuedThisRun,
+      runEntries
+    );
     setStage("complete");
     scrollTopSmooth();
   }
@@ -284,9 +328,12 @@ export function CaseMissionView({
     setRunSeed(nextSeed);
     setBundle(selectExpeditionQuizzes(caseFile.questions, progress, nextSeed));
     setAnswers({});
+    setEntryRitualDone(false);
     setEntityItemActivated(false);
+    setExitRitualDone(false);
+    setExitAttemptWarning(false);
     setReplayDrillOpen(false);
-    setStage("entry");
+    setStage("briefing");
     scrollTopSmooth();
   }
 
@@ -295,20 +342,26 @@ export function CaseMissionView({
     label: string;
     unlocked: boolean;
   }> = [
-    { key: "entry", label: "1. 유적지 진입 관문", unlocked: true },
+    { key: "briefing", label: "0. 선배 탐사일지", unlocked: true },
+    { key: "entry", label: "1. 구역 진입", unlocked: true },
     {
       key: "entity",
-      label: "2. 발원지 · 개체 조우",
-      unlocked: stage !== "entry" || entryDone,
+      label: "2. 발원지 · 개체",
+      unlocked:
+        stage === "entity" ||
+        stage === "rescue" ||
+        stage === "complete" ||
+        entryDone,
     },
     {
       key: "rescue",
-      label: "3. 사라진 사람들 구조",
-      unlocked: stage === "rescue" || stage === "complete" || entityReadyToAdvance,
+      label: "3. 구조 & 탈출",
+      unlocked:
+        stage === "rescue" || stage === "complete" || entityReadyToAdvance,
     },
     {
       key: "complete",
-      label: "4. 탐사 보고서",
+      label: "4. 내 탐사일지",
       unlocked: stage === "complete",
     },
   ];
@@ -465,8 +518,8 @@ export function CaseMissionView({
 
       <div
         role="tablist"
-        aria-label="유적지 탐사 4단계"
-        className="grid grid-cols-2 lg:grid-cols-4 gap-2"
+        aria-label="유적지 탐사 5단계"
+        className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2"
       >
         {stageTabs.map((t) => {
           const active = stage === t.key;
@@ -493,22 +546,154 @@ export function CaseMissionView({
         })}
       </div>
 
+      {/* 0단계 · 선배 요원의 탐사일지 (출동 전 브리핑 & 진입·탈출 규칙) */}
+      {stage === "briefing" && (
+        <section className="space-y-5">
+          <div className="rounded-2xl border-2 border-[#1e3a5f]/30 bg-white p-5 sm:p-7 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-4">
+              <div className="space-y-1">
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#9b2c2c]">
+                  <ScrollText className="h-4 w-4" />
+                  <span>{seniorLog.logCode}</span>
+                </span>
+                <h3 className="font-serif text-xl sm:text-2xl font-bold text-stone-900">
+                  선배 요원의 사전 탐사일지 · {seniorLog.recordedPeriod}
+                </h3>
+                <p className="text-[13px] text-stone-600">
+                  기록자: {seniorLog.author} · 탐사 전 일지를 읽으면 위기 대응과 진입·탈출 성공률이 높아집니다
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!stepProgress.guidelinesRead) onReadGuidelines();
+                  setShowGuidelines((v) => !v);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#f7f7f5] px-3 py-2 text-[13px] font-semibold text-stone-800 hover:border-[#1e3a5f] transition-colors"
+              >
+                <FileText className="h-3.5 w-3.5 text-[#1e3a5f]" />
+                <span>상세 교과서 지침 {showGuidelines ? "닫기" : "함께 보기"}</span>
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-stone-200 bg-[#fafaf8] p-4 sm:p-5 space-y-2">
+              <p className="text-[13px] font-bold text-[#1e3a5f]">
+                사건 구역 핵심 요약
+              </p>
+              <p className="text-[15px] leading-relaxed text-stone-800 [word-break:keep-all]">
+                {seniorLog.summaryNarrative}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <div className="rounded-xl border border-[#1e3a5f]/30 bg-[#f5f8fb] p-4 space-y-1.5">
+                <p className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#1e3a5f]">
+                  <DoorOpen className="h-4 w-4" />
+                  <span>이상현상 구역 진입 수칙 (입구 열기)</span>
+                </p>
+                <p className="text-[14px] leading-relaxed font-medium text-stone-800 [word-break:keep-all]">
+                  {seniorLog.entryProtocol}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-4 space-y-1.5">
+                <p className="inline-flex items-center gap-1.5 text-[13px] font-bold text-emerald-900">
+                  <LogOut className="h-4 w-4" />
+                  <span>이상현상 구역 탈출 수칙 (임무 완료 후 꼭 기억!)</span>
+                </p>
+                <p className="text-[14px] leading-relaxed font-medium text-stone-800 [word-break:keep-all]">
+                  {seniorLog.exitProtocol}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <p className="text-[14px] font-bold text-stone-900 flex items-center gap-1.5">
+                <ShieldAlert className="h-4 w-4 text-[#9b2c2c]" />
+                <span>선배가 남긴 3대 이상현상 위기 대응법</span>
+              </p>
+              <div className="grid grid-cols-1 gap-2.5">
+                {seniorLog.crisisResponses.map((cr, idx) => (
+                  <div
+                    key={cr.threat}
+                    className="rounded-xl border border-stone-200 bg-white p-4 space-y-1.5"
+                  >
+                    <p className="text-[13px] font-bold text-[#9b2c2c] [word-break:keep-all]">
+                      위기 상황 {idx + 1}. {cr.threat}
+                    </p>
+                    <p className="text-[14px] font-medium text-stone-800 [word-break:keep-all]">
+                      대응법: {cr.countermeasure}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              onClick={handleProceedToEntry}
+              className="h-11 rounded-xl bg-[#1e3a5f] text-white px-6 font-semibold hover:bg-[#162c49]"
+            >
+              <span>선배 일지 숙지 완료 · 1단계 구역 진입으로</span>
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </section>
+      )}
+
       {/* 1단계 · 유적지 진입 관문 */}
       {stage === "entry" && (
         <section className="space-y-5">
-          <div className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6 space-y-3">
+          <div className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#1e3a5f]">
                 <Compass className="h-4 w-4" />
-                <span>1단계 · 유적지 진입 관문</span>
+                <span>1단계 · 이상현상 구역 진입 관문</span>
               </span>
               <span className="text-[13px] font-semibold text-stone-500">
                 보상 아이템: {entryItem.name}
               </span>
             </div>
-            <p className="text-[15px] leading-relaxed text-stone-800">
+            <p className="text-[15px] leading-relaxed text-stone-800 [word-break:keep-all]">
               {caseFile.entryBrief}
             </p>
+
+            <div
+              className={cn(
+                "rounded-xl border p-4 space-y-3 transition-colors duration-150",
+                entryRitualDone
+                  ? "border-emerald-300 bg-emerald-50/70"
+                  : "border-[#1e3a5f]/30 bg-[#f5f8fb]"
+              )}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#1e3a5f]">
+                  <DoorOpen className="h-4 w-4" />
+                  <span>진입 절차 의식 (선배 탐사일지 수칙 실행)</span>
+                </p>
+                {entryRitualDone && (
+                  <span className="inline-flex items-center gap-1 text-[13px] font-bold text-emerald-800">
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>구역 경계 통과 완료</span>
+                  </span>
+                )}
+              </div>
+              <p className="text-[14px] text-stone-800 font-medium [word-break:keep-all]">
+                {seniorLog.entryProtocol}
+              </p>
+              {!entryRitualDone && (
+                <Button
+                  type="button"
+                  onClick={() => setEntryRitualDone(true)}
+                  className="h-10 rounded-xl bg-[#1e3a5f] text-white px-4 font-semibold hover:bg-[#162c49]"
+                >
+                  <DoorOpen className="h-4 w-4" />
+                  <span>진입 절차 실행 · 구역 안으로 진입</span>
+                </Button>
+              )}
+            </div>
           </div>
 
           <div className="space-y-4">
@@ -523,7 +708,15 @@ export function CaseMissionView({
             ))}
           </div>
 
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setStage("briefing")}
+              className="h-10 rounded-xl bg-white"
+            >
+              이전: 선배 탐사일지
+            </Button>
             <Button
               type="button"
               disabled={!entryDone}
@@ -690,6 +883,76 @@ export function CaseMissionView({
             ))}
           </div>
 
+          {rescueQuizzesDone && (
+            <div
+              className={cn(
+                "rounded-2xl border-2 p-5 sm:p-6 space-y-4 transition-colors duration-150",
+                exitRitualDone
+                  ? "border-emerald-400 bg-emerald-50/70"
+                  : exitAttemptWarning
+                    ? "border-[#9b2c2c] bg-[#fdf3f3]/70"
+                    : "border-[#1e3a5f]/40 bg-white"
+              )}
+            >
+              <div className="space-y-1">
+                <p className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#1e3a5f]">
+                  <LogOut className="h-4 w-4" />
+                  <span>이상현상 구역 탈출 관문 (소설의 최종 규칙)</span>
+                </p>
+                <h4 className="font-serif text-lg sm:text-xl font-bold text-stone-900">
+                  구출한 사람들을 데리고 안전하게 현실 세계로 나가는 올바른 탈출법을 고르세요
+                </h4>
+                <p className="text-[13px] text-stone-600">
+                  선배 탐사일지의 탈출 수칙을 어기고 잘못된 출구를 택하면 구역에 갇힐 위험이 있습니다
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5">
+                {exitChoices.map((choice) => {
+                  const pickedRight = exitRitualDone && choice.isTrueExit;
+                  return (
+                    <button
+                      key={choice.text}
+                      type="button"
+                      disabled={exitRitualDone}
+                      onClick={() => {
+                        if (choice.isTrueExit) {
+                          setExitAttemptWarning(false);
+                          setExitRitualDone(true);
+                        } else {
+                          setExitAttemptWarning(true);
+                        }
+                      }}
+                      className={cn(
+                        "rounded-xl border p-4 text-left text-[14px] font-medium leading-relaxed transition-colors [word-break:keep-all]",
+                        pickedRight
+                          ? "border-emerald-500 bg-emerald-100/80 text-emerald-950 font-semibold"
+                          : "border-stone-200 bg-[#fafaf8] text-stone-800 hover:border-[#1e3a5f]"
+                      )}
+                    >
+                      {choice.text}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {exitAttemptWarning && !exitRitualDone && (
+                <div className="rounded-xl border border-[#9b2c2c]/40 bg-white px-4 py-3 text-[13px] font-bold text-[#9b2c2c]">
+                  경고! 그 방법은 이상현상 구역의 함정 출구입니다. 0단계 선배 탐사일지에 적힌 올바른 탈출 수칙을 다시 선택하세요
+                </div>
+              )}
+
+              {exitRitualDone && (
+                <div className="rounded-xl border border-emerald-300 bg-white px-4 py-3 text-[13px] font-bold text-emerald-900 flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>
+                    올바른 탈출 절차 확인 완료! 구출한 사람들과 함께 안전하게 구역 밖으로 빠져나갈 준비가 되었습니다
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Button
               type="button"
@@ -706,28 +969,28 @@ export function CaseMissionView({
               className="h-11 rounded-xl bg-[#9b2c2c] text-white px-6 font-semibold hover:bg-[#7f2323]"
             >
               <ShieldCheck className="h-4 w-4" />
-              <span>[{rescueItem.name}] 획득 · 탐사 완료 보고</span>
+              <span>[{rescueItem.name}] 획득 · 구역 탈출 & 내 탐사일지 작성</span>
             </Button>
           </div>
         </section>
       )}
 
-      {/* 4단계 · 탐사 완료 리포트 */}
+      {/* 4단계 · 내 탐사일지 작성 & 복습 */}
       {stage === "complete" && (
         <section className="rounded-2xl border-2 border-[#1e3a5f] bg-white p-6 sm:p-8 space-y-6">
           <div className="border-b border-stone-200 pb-5 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#9b2c2c]">
-                <Stamp className="h-4 w-4" />
-                <span>제 {runNumber}차 탐사 귀환 보고서</span>
+                <ScrollText className="h-4 w-4" />
+                <span>요원 준선의 탐사일지 (제 {runNumber}차 출동 기록)</span>
               </span>
               <h3 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900">
-                유적지 돌파 · 실종자 {rescuedThisRun}명 구조
+                {caseFile.siteName} 무사 탈출 · 실종자 {rescuedThisRun}명 구조
               </h3>
               <p className="text-[14px] text-stone-600 tabular-nums">
                 이번 탐사 정답: {runScore} / {bundle.allSix.length}문항 ·
                 유적지 누적 개념 해독 {caseMasteredCount} /{" "}
-                {caseFile.questions.length}문항
+                {caseFile.questions.length}문항 · 본부 [장비함·도감 &gt; 내 탐사일지]에 자동 보관됨
               </p>
             </div>
 
@@ -742,14 +1005,39 @@ export function CaseMissionView({
             )}
           </div>
 
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div className="rounded-xl border border-stone-200 bg-[#fafaf8] p-4 space-y-1">
+              <p className="text-[13px] font-bold text-[#1e3a5f]">
+                수행한 구역 진입법
+              </p>
+              <p className="text-[14px] text-stone-800 [word-break:keep-all]">
+                {seniorLog.entryProtocol}
+              </p>
+            </div>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-1">
+              <p className="text-[13px] font-bold text-emerald-900">
+                수행한 구역 탈출법
+              </p>
+              <p className="text-[14px] text-stone-800 [word-break:keep-all]">
+                {seniorLog.exitProtocol}
+              </p>
+            </div>
+          </div>
+
           <div className="space-y-3">
             <h4 className="font-serif text-lg font-bold text-stone-900 flex items-center gap-2">
               <BookOpen className="h-4.5 w-4.5 text-[#1e3a5f]" />
-              <span>이번 출동에서 얻은 6가지 가르침</span>
+              <span>내 탐사일지 핵심 복습 · 이번 출동에서 얻은 6가지 가르침</span>
             </h4>
             <ul className="space-y-2.5">
               {bundle.allSix.map((q) => {
                 const ok = answers[q.id] === q.correctIndex;
+                const phaseLabel =
+                  q.phase === "entry"
+                    ? "1단계 진입 관문"
+                    : q.phase === "entity"
+                      ? "2단계 발원지·개체"
+                      : "3단계 구조";
                 return (
                   <li
                     key={q.id}
@@ -761,10 +1049,13 @@ export function CaseMissionView({
                     )}
                   >
                     <div>
+                      <span className="text-[13px] font-bold text-stone-500 mr-2">
+                        {phaseLabel}
+                      </span>
                       <span className="text-[13px] font-bold text-[#1e3a5f] mr-2">
                         [{q.conceptTitle}]
                       </span>
-                      <span className="text-stone-800 font-medium">
+                      <span className="text-stone-800 font-medium [word-break:keep-all]">
                         {q.teachingPoint}
                       </span>
                     </div>

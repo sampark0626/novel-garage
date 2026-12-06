@@ -26,7 +26,11 @@ import {
   ALL_QUESTIONS,
   SOCIAL_CASE_FILES,
 } from "@/lib/study/social-grade5-data";
-import type { CaseQuestion } from "@/lib/study/social-types";
+import type {
+  CaseQuestion,
+  PlayerExpeditionLog,
+  PlayerExpeditionLogEntry,
+} from "@/lib/study/social-types";
 import {
   type CaseStepProgress,
   useSocialProgress,
@@ -122,10 +126,12 @@ export function SocialAnomalyHQ() {
     caseId: string,
     score: number,
     total: number,
-    rescuedCount: number
+    rescuedCount: number,
+    runEntries: PlayerExpeditionLogEntry[]
   ) {
     const passThreshold = Math.ceil(total * 0.8);
     const passed = score >= passThreshold;
+    const targetCase = SOCIAL_CASE_FILES.find((c) => c.id === caseId);
 
     updateProgress((prev) => {
       const current = prev.caseSteps[caseId] ?? DEFAULT_CASE_STEP;
@@ -136,7 +142,27 @@ export function SocialAnomalyHQ() {
           : prev.sealedCases;
 
       const prevCount = prev.caseRunCounts[caseId] ?? 0;
+      const nextRunNumber = prevCount + 1;
       const addedXp = (passed && !alreadySealed ? 80 : 25) + rescuedCount * 10;
+
+      const newLog: PlayerExpeditionLog | null = targetCase
+        ? {
+            id: `${caseId}-run-${nextRunNumber}-${Date.now()}`,
+            caseId: targetCase.id,
+            caseCode: targetCase.code,
+            siteName: targetCase.siteName,
+            caseTitle: targetCase.title,
+            runNumber: nextRunNumber,
+            dateLabel: new Date().toLocaleDateString("ko-KR"),
+            score,
+            total,
+            rescuedCount,
+            sealed: passed,
+            entryProtocol: targetCase.seniorLog.entryProtocol,
+            exitProtocol: targetCase.seniorLog.exitProtocol,
+            entries: runEntries,
+          }
+        : null;
 
       return {
         ...prev,
@@ -145,7 +171,7 @@ export function SocialAnomalyHQ() {
         rescuedPeopleTotal: prev.rescuedPeopleTotal + rescuedCount,
         caseRunCounts: {
           ...prev.caseRunCounts,
-          [caseId]: prevCount + 1,
+          [caseId]: nextRunNumber,
         },
         caseSteps: {
           ...prev.caseSteps,
@@ -155,6 +181,9 @@ export function SocialAnomalyHQ() {
             bestSealScore: Math.max(current.bestSealScore, score),
           },
         },
+        expeditionLogs: newLog
+          ? [newLog, ...prev.expeditionLogs].slice(0, 25)
+          : prev.expeditionLogs,
       };
     });
   }
@@ -436,12 +465,13 @@ export function SocialAnomalyHQ() {
           onDrillComplete={() => handleDrillComplete(selectedCase.id)}
           onUnlockFixedItem={handleUnlockFixedItem}
           onAnswerQuestion={handleAnswerQuestion}
-          onCompleteExpedition={(score, total, rescuedCount) =>
+          onCompleteExpedition={(score, total, rescuedCount, runEntries) =>
             handleCompleteExpedition(
               selectedCase.id,
               score,
               total,
-              rescuedCount
+              rescuedCount,
+              runEntries
             )
           }
         />
@@ -614,6 +644,7 @@ export function SocialAnomalyHQ() {
             <ArchiveDexView
               collectedItemIds={progress.collectedItemIds}
               checkedIds={progress.checkedArchiveCards}
+              expeditionLogs={progress.expeditionLogs}
               onToggleCheck={handleToggleArchive}
             />
           )}

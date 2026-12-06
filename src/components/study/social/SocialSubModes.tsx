@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   Lock,
   RotateCcw,
+  ScrollText,
   Search,
   ShieldAlert,
   Sparkles,
@@ -23,6 +24,7 @@ import {
   type CaseQuestion,
 } from "@/lib/study/social-grade5-data";
 import { shuffleQuestionOptions } from "@/lib/study/social-rotation";
+import type { PlayerExpeditionLog } from "@/lib/study/social-types";
 import type { MockExamRecord } from "@/lib/study/use-social-progress";
 import { cn } from "@/lib/utils";
 
@@ -440,13 +442,15 @@ export function MockExamView({
 export function ArchiveDexView({
   collectedItemIds,
   checkedIds,
+  expeditionLogs,
   onToggleCheck,
 }: {
   collectedItemIds: string[];
   checkedIds: string[];
+  expeditionLogs: PlayerExpeditionLog[];
   onToggleCheck: (cardId: string) => void;
 }) {
-  const [subMode, setSubMode] = useState<"items" | "cards">("items");
+  const [subMode, setSubMode] = useState<"items" | "logs" | "cards">("items");
   const [query, setQuery] = useState("");
   const [caseFilter, setCaseFilter] = useState("all");
 
@@ -476,6 +480,25 @@ export function ArchiveDexView({
     });
   }, [query, caseFilter]);
 
+  const filteredLogs = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return expeditionLogs.filter((log) => {
+      if (caseFilter !== "all" && log.caseId !== caseFilter) return false;
+      if (!q) return true;
+      return (
+        log.siteName.toLowerCase().includes(q) ||
+        log.caseTitle.toLowerCase().includes(q) ||
+        log.entryProtocol.toLowerCase().includes(q) ||
+        log.exitProtocol.toLowerCase().includes(q) ||
+        log.entries.some(
+          (entry) =>
+            entry.conceptTitle.toLowerCase().includes(q) ||
+            entry.teachingPoint.toLowerCase().includes(q)
+        )
+      );
+    });
+  }, [expeditionLogs, query, caseFilter]);
+
   return (
     <div className="space-y-6">
       <div className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-7 space-y-5">
@@ -484,23 +507,24 @@ export function ArchiveDexView({
             <Archive className="h-5 w-5 text-[#1e3a5f]" />
             <div>
               <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900">
-                핵심 개념 장비함 · 기밀 도감
+                핵심 개념 장비함 · 내 탐사일지 · 기밀 도감
               </h2>
               <p className="text-[14px] text-stone-600">
-                유적지 탐사로 얻는 고정 핵심 개념 아이템 21종과 시험 직전 개념 카드 20장을 모아 봅니다
+                고정 개념 아이템 21종, 내가 직접 완료한 탐사일지 기록, 시험 직전 기밀 개념 카드 20장을 모아 복습합니다
               </p>
             </div>
           </div>
           <span className="text-[13px] font-semibold text-[#1e3a5f] tabular-nums">
-            아이템 {collectedItemIds.length} / {ALL_FIXED_ITEMS.length} · 암기{" "}
-            {checkedIds.length} / {ALL_ARCHIVE_CARDS.length}
+            아이템 {collectedItemIds.length}/{ALL_FIXED_ITEMS.length} · 일지{" "}
+            {expeditionLogs.length}건 · 암기 {checkedIds.length}/
+            {ALL_ARCHIVE_CARDS.length}
           </span>
         </div>
 
         <div
           role="tablist"
           aria-label="도감 보기 전환"
-          className="inline-flex rounded-xl border border-stone-200 bg-[#f7f7f5] p-1 gap-1"
+          className="inline-flex flex-wrap rounded-xl border border-stone-200 bg-[#f7f7f5] p-1 gap-1"
         >
           <button
             type="button"
@@ -515,6 +539,20 @@ export function ArchiveDexView({
             )}
           >
             고정 개념 아이템 ({collectedItemIds.length}/{ALL_FIXED_ITEMS.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subMode === "logs"}
+            onClick={() => setSubMode("logs")}
+            className={cn(
+              "rounded-lg px-3.5 py-2 text-[13px] font-semibold transition-colors tabular-nums",
+              subMode === "logs"
+                ? "bg-[#1e3a5f] text-white"
+                : "text-stone-700 hover:text-stone-900"
+            )}
+          >
+            내 탐사일지 ({expeditionLogs.length}건)
           </button>
           <button
             type="button"
@@ -605,6 +643,103 @@ export function ArchiveDexView({
               );
             })}
           </div>
+        ) : subMode === "logs" ? (
+          filteredLogs.length === 0 ? (
+            <div className="rounded-xl border border-stone-200 bg-[#fafaf8] p-8 text-center space-y-2">
+              <ScrollText className="h-8 w-8 text-[#1e3a5f] mx-auto" />
+              <p className="font-serif text-lg font-bold text-stone-900">
+                보관된 내 탐사일지가 아직 없습니다
+              </p>
+              <p className="text-[14px] text-stone-600">
+                유적지 출동에서 진입·구조·탈출 절차를 모두 마치면 요원 준선의 탐사일지가 자동으로 이곳에 기록됩니다
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filteredLogs.map((log) => (
+                <article
+                  key={log.id}
+                  className="rounded-2xl border border-stone-200 bg-[#fafaf8] p-5 space-y-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-3">
+                    <div className="space-y-0.5">
+                      <p className="text-[13px] font-bold text-[#9b2c2c] tabular-nums">
+                        {log.caseCode} · 제 {log.runNumber}차 출동 · {log.dateLabel}
+                      </p>
+                      <h3 className="font-serif text-lg font-bold text-stone-900">
+                        {log.siteName} · {log.caseTitle}
+                      </h3>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-[13px] font-bold tabular-nums">
+                      <span className="rounded-lg bg-white border border-stone-200 px-3 py-1 text-stone-800">
+                        정답 {log.score}/{log.total} · 구조 {log.rescuedCount}명
+                      </span>
+                      <span
+                        className={cn(
+                          "rounded-lg px-3 py-1",
+                          log.sealed
+                            ? "bg-emerald-100 text-emerald-900"
+                            : "bg-[#fdf3f3] text-[#9b2c2c]"
+                        )}
+                      >
+                        {log.sealed ? "유적지 봉인 성공" : "재도전 기록"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="rounded-xl border border-stone-200 bg-white p-3.5 space-y-1">
+                      <p className="text-[13px] font-bold text-[#1e3a5f]">
+                        실행한 진입법
+                      </p>
+                      <p className="text-[13px] text-stone-700 leading-relaxed [word-break:keep-all]">
+                        {log.entryProtocol}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-emerald-200 bg-white p-3.5 space-y-1">
+                      <p className="text-[13px] font-bold text-emerald-900">
+                        실행한 탈출법
+                      </p>
+                      <p className="text-[13px] text-stone-700 leading-relaxed [word-break:keep-all]">
+                        {log.exitProtocol}
+                      </p>
+                    </div>
+                  </div>
+
+                  <ul className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {log.entries.map((entry, idx) => (
+                      <li
+                        key={`${log.id}-${idx}`}
+                        className={cn(
+                          "rounded-xl border px-3.5 py-2.5 text-[13px] flex items-start justify-between gap-2",
+                          entry.isCorrect
+                            ? "border-emerald-200 bg-white"
+                            : "border-[#9b2c2c]/30 bg-[#fdf3f3]/60"
+                        )}
+                      >
+                        <div className="[word-break:keep-all]">
+                          <strong className="text-[#1e3a5f] mr-1.5">
+                            [{entry.conceptTitle}]
+                          </strong>
+                          <span className="text-stone-700">
+                            {entry.teachingPoint}
+                          </span>
+                        </div>
+                        <span
+                          className={cn(
+                            "shrink-0 font-bold",
+                            entry.isCorrect ? "text-emerald-800" : "text-[#9b2c2c]"
+                          )}
+                        >
+                          {entry.isCorrect ? "해독" : "오답"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              ))}
+            </div>
+          )
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {filteredCards.map((card) => {

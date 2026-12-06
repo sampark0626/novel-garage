@@ -81,6 +81,46 @@ export interface ArchiveCard {
   mustKnow: string;
 }
 
+export interface CrisisResponseEntry {
+  threat: string;
+  countermeasure: string;
+}
+
+export interface SeniorFieldLog {
+  logCode: string;
+  author: string;
+  recordedPeriod: string;
+  entryProtocol: string;
+  exitProtocol: string;
+  exitTrapOption: string;
+  summaryNarrative: string;
+  crisisResponses: CrisisResponseEntry[];
+}
+
+export interface PlayerExpeditionLogEntry {
+  phase: ExpeditionPhase;
+  conceptTitle: string;
+  teachingPoint: string;
+  isCorrect: boolean;
+}
+
+export interface PlayerExpeditionLog {
+  id: string;
+  caseId: string;
+  caseCode: string;
+  siteName: string;
+  caseTitle: string;
+  runNumber: number;
+  dateLabel: string;
+  score: number;
+  total: number;
+  rescuedCount: number;
+  sealed: boolean;
+  entryProtocol: string;
+  exitProtocol: string;
+  entries: PlayerExpeditionLogEntry[];
+}
+
 export interface SocialCaseFile {
   id: string;
   code: string;
@@ -95,6 +135,7 @@ export interface SocialCaseFile {
   rescueBrief: string;
   fixedItems: [ConceptItem, ConceptItem, ConceptItem];
   sealName: string;
+  seniorLog: SeniorFieldLog;
   guidelines: GuidelineRule[];
   drill: DrillSpec;
   questions: CaseQuestion[];
