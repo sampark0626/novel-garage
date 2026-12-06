@@ -11,6 +11,8 @@ import {
   Compass,
   DoorOpen,
   FileText,
+  Gamepad2,
+  LayoutList,
   Lock,
   LogOut,
   RefreshCw,
@@ -24,6 +26,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { CaseDrillRunner } from "@/components/study/social/CaseDrills";
+import { ExpeditionField2D } from "@/components/study/social/ExpeditionField2D";
 import { Button } from "@/components/ui/button";
 import {
   selectExpeditionQuizzes,
@@ -218,6 +221,8 @@ export function CaseMissionView({
     )
   );
 
+  const [playMode, setPlayMode] = useState<"field2d" | "cards">("field2d");
+  const [combo, setCombo] = useState(0);
   const [stage, setStage] = useState<ExpeditionStage>("briefing");
   const [showGuidelines, setShowGuidelines] = useState(false);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -248,6 +253,7 @@ export function CaseMissionView({
     if (answers[q.id] !== undefined) return;
     setAnswers((prev) => ({ ...prev, [q.id]: optionIdx }));
     const isCorrect = optionIdx === q.correctIndex;
+    setCombo((prev) => (isCorrect ? prev + 1 : 0));
     onAnswerQuestion(q, isCorrect);
   }
 
@@ -328,6 +334,7 @@ export function CaseMissionView({
     setRunSeed(nextSeed);
     setBundle(selectExpeditionQuizzes(caseFile.questions, progress, nextSeed));
     setAnswers({});
+    setCombo(0);
     setEntryRitualDone(false);
     setEntityItemActivated(false);
     setExitRitualDone(false);
@@ -409,22 +416,56 @@ export function CaseMissionView({
               이번 출동: {answeredCount} / {bundle.allSix.length}문항 · 정답{" "}
               {runScore} (봉인 기준 5문항 이상)
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                if (!stepProgress.guidelinesRead) onReadGuidelines();
-                setShowGuidelines((v) => !v);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#f7f7f5] px-3 py-1.5 text-[13px] font-semibold text-stone-800 hover:border-[#1e3a5f] transition-colors"
-            >
-              <FileText className="h-3.5 w-3.5 text-[#1e3a5f]" />
-              <span>탐사 지침서 {showGuidelines ? "접기" : "열어보기"}</span>
-              {showGuidelines ? (
-                <ChevronUp className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5" />
-              )}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                role="group"
+                aria-label="진행 방식 전환"
+                className="inline-flex rounded-xl border border-stone-200 bg-[#f7f7f5] p-0.5 gap-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => setPlayMode("field2d")}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-semibold transition-colors",
+                    playMode === "field2d"
+                      ? "bg-[#1e3a5f] text-white"
+                      : "text-stone-700 hover:text-stone-900"
+                  )}
+                >
+                  <Gamepad2 className="h-3.5 w-3.5" />
+                  <span>2D 캐릭터 탐험</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlayMode("cards")}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-semibold transition-colors",
+                    playMode === "cards"
+                      ? "bg-[#1e3a5f] text-white"
+                      : "text-stone-700 hover:text-stone-900"
+                  )}
+                >
+                  <LayoutList className="h-3.5 w-3.5" />
+                  <span>카드형 학습</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!stepProgress.guidelinesRead) onReadGuidelines();
+                  setShowGuidelines((v) => !v);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#f7f7f5] px-3 py-1.5 text-[13px] font-semibold text-stone-800 hover:border-[#1e3a5f] transition-colors"
+              >
+                <FileText className="h-3.5 w-3.5 text-[#1e3a5f]" />
+                <span>탐사 지침서 {showGuidelines ? "접기" : "열어보기"}</span>
+                {showGuidelines ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -636,15 +677,54 @@ export function CaseMissionView({
               onClick={handleProceedToEntry}
               className="h-11 rounded-xl bg-[#1e3a5f] text-white px-6 font-semibold hover:bg-[#162c49]"
             >
-              <span>선배 일지 숙지 완료 · 1단계 구역 진입으로</span>
+              <span>
+                {playMode === "field2d"
+                  ? "선배 일지 숙지 완료 · 2D 현장 탐험 출동!"
+                  : "선배 일지 숙지 완료 · 1단계 구역 진입으로"}
+              </span>
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
         </section>
       )}
 
-      {/* 1단계 · 유적지 진입 관문 */}
-      {stage === "entry" && (
+      {/* 2D 캐릭터 조종 탐험 모드 (1~3단계 통합 현장 플레이) */}
+      {playMode === "field2d" &&
+        stage !== "briefing" &&
+        stage !== "complete" && (
+          <ExpeditionField2D
+            caseFile={caseFile}
+            bundle={bundle}
+            answers={answers}
+            entryRitualDone={entryRitualDone}
+            entityItemActivated={entityItemActivated}
+            drillDone={drillDone}
+            exitRitualDone={exitRitualDone}
+            exitAttemptWarning={exitAttemptWarning}
+            exitChoices={exitChoices}
+            runNumber={runNumber}
+            runScore={runScore}
+            rescuedThisRun={rescuedThisRun}
+            combo={combo}
+            onExecuteEntryRitual={() => setEntryRitualDone(true)}
+            onActivateEntityItem={() => setEntityItemActivated(true)}
+            onSelectOption={handleOptionSelect}
+            onDrillComplete={onDrillComplete}
+            onTryExit={(isTrueExit) => {
+              if (isTrueExit) {
+                setExitAttemptWarning(false);
+                setExitRitualDone(true);
+              } else {
+                setExitAttemptWarning(true);
+              }
+            }}
+            onFinishRun={handleFinishRun}
+            onUnlockFixedItem={onUnlockFixedItem}
+          />
+        )}
+
+      {/* 카드형 빠른 학습 모드: 1단계 · 유적지 진입 관문 */}
+      {playMode === "cards" && stage === "entry" && (
         <section className="space-y-5">
           <div className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -733,7 +813,7 @@ export function CaseMissionView({
       )}
 
       {/* 2단계 · 이상현상 발원지 · 개체 조우 */}
-      {stage === "entity" && (
+      {playMode === "cards" && stage === "entity" && (
         <section className="space-y-5">
           <div className="rounded-2xl border border-[#9b2c2c]/30 bg-white p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -850,7 +930,7 @@ export function CaseMissionView({
       )}
 
       {/* 3단계 · 사라진 사람들 구조 작전 */}
-      {stage === "rescue" && (
+      {playMode === "cards" && stage === "rescue" && (
         <section className="space-y-5">
           <div className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
