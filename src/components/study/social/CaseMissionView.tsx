@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Box,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -27,7 +28,9 @@ import {
 import { useState } from "react";
 import { CaseDrillRunner } from "@/components/study/social/CaseDrills";
 import { ExpeditionField2D } from "@/components/study/social/ExpeditionField2D";
+import { ExpeditionField3D } from "@/components/study/social/ExpeditionField3D";
 import { RpgDialogueBox } from "@/components/study/social/RpgDialogueBox";
+import { SeniorMarginNotes } from "@/components/study/social/SeniorMarginNotes";
 import { Button } from "@/components/ui/button";
 import {
   getJunseonSpeaker,
@@ -226,7 +229,9 @@ export function CaseMissionView({
     )
   );
 
-  const [playMode, setPlayMode] = useState<"field2d" | "cards">("field2d");
+  const [playMode, setPlayMode] = useState<"field3d" | "field2d" | "cards">(
+    "field3d"
+  );
   const [combo, setCombo] = useState(0);
   const [stage, setStage] = useState<ExpeditionStage>("briefing");
   const [showGuidelines, setShowGuidelines] = useState(false);
@@ -425,8 +430,21 @@ export function CaseMissionView({
               <div
                 role="group"
                 aria-label="진행 방식 전환"
-                className="inline-flex rounded-xl border border-stone-200 bg-[#f7f7f5] p-0.5 gap-0.5"
+                className="inline-flex flex-wrap rounded-xl border border-stone-200 bg-[#f7f7f5] p-0.5 gap-0.5"
               >
+                <button
+                  type="button"
+                  onClick={() => setPlayMode("field3d")}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-semibold transition-colors",
+                    playMode === "field3d"
+                      ? "bg-[#1e3a5f] text-white"
+                      : "text-stone-700 hover:text-stone-900"
+                  )}
+                >
+                  <Box className="h-3.5 w-3.5" />
+                  <span>3D 탐험</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setPlayMode("field2d")}
@@ -438,7 +456,7 @@ export function CaseMissionView({
                   )}
                 >
                   <Gamepad2 className="h-3.5 w-3.5" />
-                  <span>2D 캐릭터 탐험</span>
+                  <span>2D 맵</span>
                 </button>
                 <button
                   type="button"
@@ -451,7 +469,7 @@ export function CaseMissionView({
                   )}
                 >
                   <LayoutList className="h-3.5 w-3.5" />
-                  <span>카드형 학습</span>
+                  <span>카드 학습</span>
                 </button>
               </div>
               <button
@@ -680,6 +698,8 @@ export function CaseMissionView({
                 ))}
               </div>
             </div>
+
+            <SeniorMarginNotes notes={seniorLog.marginNotes} />
           </div>
 
           <div className="flex justify-end">
@@ -689,15 +709,53 @@ export function CaseMissionView({
               className="h-11 rounded-xl bg-[#1e3a5f] text-white px-6 font-semibold hover:bg-[#162c49]"
             >
               <span>
-                {playMode === "field2d"
-                  ? "선배 일지 숙지 완료 · 2D 현장 탐험 출동!"
-                  : "선배 일지 숙지 완료 · 1단계 구역 진입으로"}
+                {playMode === "field3d"
+                  ? "선배 일지 숙지 완료 · 3D 현장 탐험 출동!"
+                  : playMode === "field2d"
+                    ? "선배 일지 숙지 완료 · 2D 현장 탐험 출동!"
+                    : "선배 일지 숙지 완료 · 1단계 구역 진입으로"}
               </span>
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
         </section>
       )}
+
+      {/* 3D 1·3인칭 탐험 모드 (1~3단계 통합 현장 플레이) */}
+      {playMode === "field3d" &&
+        stage !== "briefing" &&
+        stage !== "complete" && (
+          <ExpeditionField3D
+            caseFile={caseFile}
+            bundle={bundle}
+            answers={answers}
+            entryRitualDone={entryRitualDone}
+            entityItemActivated={entityItemActivated}
+            drillDone={drillDone}
+            exitRitualDone={exitRitualDone}
+            exitAttemptWarning={exitAttemptWarning}
+            exitChoices={exitChoices}
+            runNumber={runNumber}
+            runScore={runScore}
+            rescuedThisRun={rescuedThisRun}
+            combo={combo}
+            onExecuteEntryRitual={() => setEntryRitualDone(true)}
+            onActivateEntityItem={() => setEntityItemActivated(true)}
+            onSelectOption={handleOptionSelect}
+            onDrillComplete={onDrillComplete}
+            onTryExit={(isTrueExit) => {
+              if (isTrueExit) {
+                setExitAttemptWarning(false);
+                setExitRitualDone(true);
+              } else {
+                setExitAttemptWarning(true);
+              }
+            }}
+            onFinishRun={handleFinishRun}
+            onUnlockFixedItem={onUnlockFixedItem}
+            onSwitchTo2D={() => setPlayMode("field2d")}
+          />
+        )}
 
       {/* 2D 캐릭터 조종 탐험 모드 (1~3단계 통합 현장 플레이) */}
       {playMode === "field2d" &&

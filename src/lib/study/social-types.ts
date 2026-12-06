@@ -81,6 +81,18 @@ export interface ArchiveCard {
   mustKnow: string;
 }
 
+export type SeniorKey = "seoyun" | "taeho" | "jiwoo" | "minjae" | "director";
+
+export interface MarginBanterNote {
+  writerKey: SeniorKey;
+  writerName: string;
+  inkColor: "navy" | "crimson" | "emerald" | "amber";
+  note: string;
+  replyKey?: SeniorKey;
+  replyName?: string;
+  replyText?: string;
+}
+
 export interface CrisisResponseEntry {
   threat: string;
   countermeasure: string;
@@ -88,6 +100,7 @@ export interface CrisisResponseEntry {
 
 export interface SeniorFieldLog {
   logCode: string;
+  leadSeniorKey: SeniorKey;
   author: string;
   recordedPeriod: string;
   entryProtocol: string;
@@ -95,6 +108,7 @@ export interface SeniorFieldLog {
   exitTrapOption: string;
   summaryNarrative: string;
   crisisResponses: CrisisResponseEntry[];
+  marginNotes: MarginBanterNote[];
 }
 
 export interface PlayerExpeditionLogEntry {

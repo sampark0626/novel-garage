@@ -1,4 +1,4 @@
-import type { SocialCaseFile } from "@/lib/study/social-types";
+import type { SeniorKey, SocialCaseFile } from "@/lib/study/social-types";
 
 export type RpgMood =
   | "agent"
@@ -15,6 +15,37 @@ export interface RpgSpeaker {
   mood: RpgMood;
 }
 
+export const SENIOR_CAST: Record<
+  SeniorKey,
+  { name: string; title: string; avatarSrc: string }
+> = {
+  seoyun: {
+    name: "수석 격리 요원 서윤",
+    title: "원리원칙 꼼꼼한 기록팀 선배",
+    avatarSrc: "/images/social/senior_agent.jpg",
+  },
+  taeho: {
+    name: "수석 분석관 태호",
+    title: "장난기 많은 발명·개항 덕후 선배",
+    avatarSrc: "/images/social/senior_taeho.jpg",
+  },
+  jiwoo: {
+    name: "특임 조사관 지우",
+    title: "씩씩하고 든든한 현장 돌파 선배",
+    avatarSrc: "/images/social/senior_jiwoo.jpg",
+  },
+  minjae: {
+    name: "사적 분석관 민재",
+    title: "유머 감각 넘치는 실학·지도 선배",
+    avatarSrc: "/images/social/senior_minjae.jpg",
+  },
+  director: {
+    name: "연구원장",
+    title: "한국사 이상현상 연구원 총괄 원장",
+    avatarSrc: "/images/social/senior_director.jpg",
+  },
+};
+
 export function getJunseonSpeaker(mood: RpgMood = "agent"): RpgSpeaker {
   return {
     name: "요원 준선",
@@ -24,15 +55,30 @@ export function getJunseonSpeaker(mood: RpgMood = "agent"): RpgSpeaker {
   };
 }
 
+export function getSeniorSpeakerByKey(
+  key: SeniorKey,
+  mood: RpgMood = "senior",
+  roleOverride?: string
+): RpgSpeaker {
+  const cast = SENIOR_CAST[key] ?? SENIOR_CAST.seoyun;
+  return {
+    name: cast.name,
+    role: roleOverride ?? cast.title,
+    avatarSrc: cast.avatarSrc,
+    mood,
+  };
+}
+
 export function getSeniorSpeaker(
   caseFile: SocialCaseFile,
   mood: RpgMood = "senior"
 ): RpgSpeaker {
-  const shortAuthor = caseFile.seniorLog.author.split("(")[0].trim();
+  const key = caseFile.seniorLog.leadSeniorKey ?? "seoyun";
+  const cast = SENIOR_CAST[key] ?? SENIOR_CAST.seoyun;
   return {
-    name: shortAuthor || "선배 요원",
+    name: cast.name,
     role: `${caseFile.code} 선발대 무전 교신`,
-    avatarSrc: "/images/social/senior_agent.jpg",
+    avatarSrc: cast.avatarSrc,
     mood,
   };
 }

@@ -21,6 +21,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CaseDrillRunner } from "@/components/study/social/CaseDrills";
 import { RpgDialogueBox } from "@/components/study/social/RpgDialogueBox";
+import { SeniorMarginNotes } from "@/components/study/social/SeniorMarginNotes";
 import { Button } from "@/components/ui/button";
 import {
   BARRIER_1_X,
@@ -1961,6 +1962,7 @@ export function ExpeditionField2D({
                       </div>
                     ))}
                   </div>
+                  <SeniorMarginNotes notes={seniorLog.marginNotes} />
                   <div className="flex justify-end">
                     <Button
                       type="button"
