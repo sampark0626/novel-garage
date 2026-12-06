@@ -27,7 +27,12 @@ import {
 import { useState } from "react";
 import { CaseDrillRunner } from "@/components/study/social/CaseDrills";
 import { ExpeditionField2D } from "@/components/study/social/ExpeditionField2D";
+import { RpgDialogueBox } from "@/components/study/social/RpgDialogueBox";
 import { Button } from "@/components/ui/button";
+import {
+  getJunseonSpeaker,
+  getSeniorSpeaker,
+} from "@/lib/study/social-portraits";
 import {
   selectExpeditionQuizzes,
   type ExpeditionRunBundle,
@@ -590,6 +595,12 @@ export function CaseMissionView({
       {/* 0단계 · 선배 요원의 탐사일지 (출동 전 브리핑 & 진입·탈출 규칙) */}
       {stage === "briefing" && (
         <section className="space-y-5">
+          <RpgDialogueBox
+            speaker={getSeniorSpeaker(caseFile, "senior")}
+            text={`준선 요원, 출동 준비 됐지? [${caseFile.siteName}]에 들어가기 전에 내가 먼저 남긴 요약 일지와 진입·탈출 수칙을 꼭 읽고 들어가야 안전해`}
+            variant="light"
+            compact
+          />
           <div className="rounded-2xl border-2 border-[#1e3a5f]/30 bg-white p-5 sm:p-7 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-4">
               <div className="space-y-1">
@@ -1058,6 +1069,16 @@ export function CaseMissionView({
       {/* 4단계 · 내 탐사일지 작성 & 복습 */}
       {stage === "complete" && (
         <section className="rounded-2xl border-2 border-[#1e3a5f] bg-white p-6 sm:p-8 space-y-6">
+          <RpgDialogueBox
+            speaker={getJunseonSpeaker("victory")}
+            side="right"
+            text={
+              runScore >= 5
+                ? `휴, 무사히 탈출했어! 실종자 ${rescuedThisRun}명도 안전하게 구출했고 [${caseFile.sealName}]까지 받았으니 내 탐사일지로 핵심 내용을 복습하자`
+                : `구역에서 무사히 빠져나왔어! 이번에 놓친 개념은 오답실에 보관되었으니 내 탐사일지를 복습하고 다시 도전하자`
+            }
+            compact
+          />
           <div className="border-b border-stone-200 pb-5 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#9b2c2c]">

@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CaseDrillRunner } from "@/components/study/social/CaseDrills";
+import { RpgDialogueBox } from "@/components/study/social/RpgDialogueBox";
 import { Button } from "@/components/ui/button";
 import {
   BARRIER_1_X,
@@ -30,6 +31,13 @@ import {
   WORLD_H,
   WORLD_W,
 } from "@/lib/study/social-map-data";
+import {
+  getEntitySpeaker,
+  getJunseonSpeaker,
+  getSeniorSpeaker,
+  getTrappedSpeaker,
+  type RpgSpeaker,
+} from "@/lib/study/social-portraits";
 import type { ExpeditionRunBundle } from "@/lib/study/social-rotation";
 import { playSocialSfx } from "@/lib/study/social-sfx";
 import type { CaseQuestion, SocialCaseFile } from "@/lib/study/social-types";
@@ -447,6 +455,15 @@ export function ExpeditionField2D({
   const [sfxEnabled, setSfxEnabled] = useState(true);
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [drillJustDone, setDrillJustDone] = useState(false);
+  const [fieldChatter, setFieldChatter] = useState<{
+    speaker: RpgSpeaker;
+    text: string;
+    side: "left" | "right";
+  }>(() => ({
+    speaker: getSeniorSpeaker(caseFile, "senior"),
+    text: `준선 요원, [${caseFile.siteName}] 도착 확인! 먼저 구역 진입 제단에서 선배 일지의 진입 수칙부터 실행해 줘`,
+    side: "left",
+  }));
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const playerRef = useRef<{
@@ -1587,15 +1604,39 @@ export function ExpeditionField2D({
           isCorrect ? "이상 파동 정화! (+콤보)" : "부분 타격 (오답실 기록)",
           isCorrect ? "#b45309" : "#9b2c2c"
         );
+        setFieldChatter(
+          isCorrect
+            ? {
+                speaker: getJunseonSpeaker("victory"),
+                text: `좋았어! [${q.conceptTitle}] 빛으로 이상 개체를 약화시켰어!`,
+                side: "right",
+              }
+            : {
+                speaker: getSeniorSpeaker(caseFile, "danger"),
+                text: `앗, 아깝다! 핵심 포인트 [${q.teachingPoint}], 꼭 기억해 두자!`,
+                side: "left",
+              }
+        );
       } else if (q.phase === "rescue") {
         const targetPos =
           q.id === rescueQ1.id ? MAP_NODES.rescue1 : MAP_NODES.rescue2;
+        const idx: 0 | 1 = q.id === rescueQ1.id ? 0 : 1;
         if (isCorrect) {
           playSocialSfx("rescue", sfxEnabled);
           spawnBurst(targetPos.x, targetPos.y, "#10b981", 28, 130);
           addPopup(targetPos.x, targetPos.y - 26, "실종자 구출 합류!", "#1f513f");
+          setFieldChatter({
+            speaker: getTrappedSpeaker(idx, q.trappedPerson, true),
+            text: `구해주셔서 정말 고마워요, 준선 요원! 안전하게 뒤따라갈게요!`,
+            side: "left",
+          });
         } else {
           addPopup(targetPos.x, targetPos.y - 26, "긴급 후송 (오답실 복습)", "#9b2c2c");
+          setFieldChatter({
+            speaker: getSeniorSpeaker(caseFile, "senior"),
+            text: `다행히 긴급 후송했어. [${q.teachingPoint}] 내용은 오답실에서 다시 확인하자!`,
+            side: "left",
+          });
         }
       } else {
         const targetPos =
@@ -1613,11 +1654,25 @@ export function ExpeditionField2D({
           isCorrect ? "관문 해독 성공!" : "오답실 기록 완료",
           isCorrect ? "#1e3a5f" : "#9b2c2c"
         );
+        setFieldChatter(
+          isCorrect
+            ? {
+                speaker: getJunseonSpeaker("victory"),
+                text: `관문 해독 성공! (${q.teachingPoint})`,
+                side: "right",
+              }
+            : {
+                speaker: getSeniorSpeaker(caseFile, "danger"),
+                text: `조금 헷갈렸지? 핵심 기억: ${q.teachingPoint}`,
+                side: "left",
+              }
+        );
       }
     },
     [
       addPopup,
       answers,
+      caseFile,
       gateQ1.id,
       onSelectOption,
       rescueQ1.id,
@@ -1638,6 +1693,11 @@ export function ExpeditionField2D({
           "올바른 탈출 성공!",
           "#1f513f"
         );
+        setFieldChatter({
+          speaker: getJunseonSpeaker("victory"),
+          text: "해냈어! 선배 일지의 올바른 탈출 수칙으로 구출한 분들과 안전하게 현실로 돌아가자!",
+          side: "right",
+        });
         onTryExit(true);
       } else {
         playSocialSfx("trap", sfxEnabled);
@@ -1659,11 +1719,16 @@ export function ExpeditionField2D({
           "함정 출구! 다시 확인하세요",
           "#9b2c2c"
         );
+        setFieldChatter({
+          speaker: getSeniorSpeaker(caseFile, "danger"),
+          text: "위험해 준선! 그건 이상현상 함정 출구야! 선배 일지에 적힌 진짜 탈출법을 다시 확인해!",
+          side: "left",
+        });
         onTryExit(false);
         setActiveModal(null);
       }
     },
-    [addPopup, onTryExit, sfxEnabled, spawnBurst]
+    [addPopup, caseFile, onTryExit, sfxEnabled, spawnBurst]
   );
 
   const handleDpadPress = useCallback((dx: number, dy: number) => {
@@ -1691,10 +1756,52 @@ export function ExpeditionField2D({
     activeQuizQuestion !== null &&
     activeQuizPicked === activeQuizQuestion.correctIndex;
 
+  let quizDialogueSpeaker: RpgSpeaker | null = null;
+  let quizDialogueSide: "left" | "right" = "left";
+  let quizDialogueText = "";
+  if (activeQuizQuestion) {
+    const rescueIdx: 0 | 1 =
+      activeQuizQuestion.id === rescueQ2.id ? 1 : 0;
+    const speakerBefore =
+      activeQuizQuestion.phase === "entity"
+        ? getEntitySpeaker(caseFile)
+        : activeQuizQuestion.phase === "rescue"
+          ? getTrappedSpeaker(
+              rescueIdx,
+              activeQuizQuestion.trappedPerson,
+              false
+            )
+          : getSeniorSpeaker(caseFile, "senior");
+    const speakerAfter = activeQuizCorrect
+      ? activeQuizQuestion.phase === "rescue"
+        ? getTrappedSpeaker(rescueIdx, activeQuizQuestion.trappedPerson, true)
+        : getJunseonSpeaker("victory")
+      : getSeniorSpeaker(caseFile, "danger");
+    quizDialogueSpeaker = activeQuizAnswered ? speakerAfter : speakerBefore;
+    quizDialogueSide =
+      activeQuizAnswered &&
+      activeQuizCorrect &&
+      activeQuizQuestion.phase !== "rescue"
+        ? "right"
+        : "left";
+    quizDialogueText = activeQuizAnswered
+      ? activeQuizCorrect
+        ? activeQuizQuestion.phase === "rescue"
+          ? `고마워요, 준선 요원! [${activeQuizQuestion.teachingPoint}] 기억을 되찾았어요. 안전하게 뒤따라갈게요!`
+          : `정답이야! [${activeQuizQuestion.teachingPoint}] 이 개념으로 파동을 꺾었어!`
+        : `조금 헷갈렸지? 핵심 포인트 [${activeQuizQuestion.teachingPoint}]를 꼭 기억하고 가자!`
+      : activeQuizQuestion.sceneLead ??
+        (activeQuizQuestion.phase === "entity"
+          ? `감히 나의 발원지에 발을 들였느냐! 네가 이 역사 개념을 제대로 알고 있는지 시험해 보마!`
+          : activeQuizQuestion.phase === "rescue"
+            ? `저기요! 이상현상 속에 갇혀 나갈 수가 없어요. 제 기억을 되찾을 수 있게 도와주세요!`
+            : `관문을 여는 열쇠 문제야. 차근차근 읽고 정답을 골라 보자!`);
+  }
+
   return (
-    <section className="space-y-4">
+    <section className="w-full min-w-0 max-w-full space-y-4 overflow-x-hidden">
       {/* Top In-Game HUD Bar */}
-      <div className="rounded-2xl border border-stone-200 bg-white p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="w-full min-w-0 rounded-2xl border border-stone-200 bg-white p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#1e3a5f] px-3 py-1.5 text-[13px] font-bold text-white">
             <Compass className="h-3.5 w-3.5" />
@@ -1756,11 +1863,12 @@ export function ExpeditionField2D({
       )}
 
       {/* Main 2D Field Canvas + Overlay Modal Container */}
-      <div className="relative rounded-2xl border-2 border-[#1e3a5f]/30 bg-[#ede7da] overflow-hidden shadow-sm">
+      <div className="relative w-full min-w-0 max-w-full rounded-2xl border-2 border-[#1e3a5f]/30 bg-[#ede7da] overflow-hidden shadow-sm">
         <canvas
           ref={canvasRef}
           onClick={handleCanvasClick}
-          className="block w-full aspect-[16/9] cursor-crosshair select-none touch-manipulation"
+          style={{ width: "100%", maxWidth: "100%", height: "auto" }}
+          className="block w-full max-w-full aspect-[16/9] cursor-crosshair select-none touch-manipulation"
         />
 
         {/* Exit Ritual Complete Quick CTA Overlay */}
@@ -1812,6 +1920,11 @@ export function ExpeditionField2D({
 
               {activeModal.kind === "seniorLog" && (
                 <div className="space-y-3.5 text-[14px]">
+                  <RpgDialogueBox
+                    speaker={getSeniorSpeaker(caseFile, "senior")}
+                    text={`내가 먼저 [${caseFile.siteName}]을 조사하면서 정리한 요약과 진입·탈출 절대 수칙이야. 위기 때마다 꼭 확인해!`}
+                    compact
+                  />
                   <p className="rounded-xl border border-stone-200 bg-[#fafaf8] p-3.5 leading-relaxed text-stone-800 [word-break:keep-all]">
                     {seniorLog.summaryNarrative}
                   </p>
@@ -1862,6 +1975,16 @@ export function ExpeditionField2D({
 
               {activeModal.kind === "entryRitual" && (
                 <div className="space-y-4">
+                  <RpgDialogueBox
+                    speaker={getJunseonSpeaker(entryRitualDone ? "victory" : "agent")}
+                    side="right"
+                    text={
+                      entryRitualDone
+                        ? "진입 수칙을 모두 정확히 실행했어! 이제 관문 퀴즈 2개를 풀어 1차 결계를 열자"
+                        : "여기가 이상현상 구역의 입구야! 선배 탐사일지에 적힌 진입 수칙을 빠짐없이 따라 해야 안으로 들어갈 수 있어"
+                    }
+                    compact
+                  />
                   <p className="rounded-xl border border-[#1e3a5f]/30 bg-[#f5f8fb] p-4 text-[15px] leading-relaxed font-medium text-stone-900 [word-break:keep-all]">
                     {seniorLog.entryProtocol}
                   </p>
@@ -1899,6 +2022,11 @@ export function ExpeditionField2D({
                             "#1e3a5f"
                           );
                           onExecuteEntryRitual();
+                          setFieldChatter({
+                            speaker: getJunseonSpeaker("agent"),
+                            text: "좋아! 진입 수칙 실행 완료! 이제 위아래 관문 퀴즈 2개를 풀어 1차 결계를 열자!",
+                            side: "right",
+                          });
                           setActiveModal(null);
                         }}
                         className="h-11 rounded-xl bg-[#1e3a5f] text-white px-5 font-bold hover:bg-[#162c49]"
@@ -1913,6 +2041,20 @@ export function ExpeditionField2D({
 
               {activeModal.kind === "itemPedestal" && (
                 <div className="space-y-4">
+                  <RpgDialogueBox
+                    speaker={
+                      entityItemActivated
+                        ? getJunseonSpeaker("victory")
+                        : getSeniorSpeaker(caseFile, "senior")
+                    }
+                    side={entityItemActivated ? "right" : "left"}
+                    text={
+                      entityItemActivated
+                        ? `[${entityItem.name}] 장착 완료! 이제 발원지 중앙의 이상 개체에게 맞서자!`
+                        : `준선 요원! 이 제단에서 핵심 개념 장비 [${entityItem.name}]을 먼저 가동해야 이상 개체의 파동을 막아낼 수 있어`
+                    }
+                    compact
+                  />
                   <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-4 space-y-2">
                     <p className="text-[13px] font-bold text-amber-900">
                       {entityItem.pageRef} · 핵심 개념 장비
@@ -1947,6 +2089,11 @@ export function ExpeditionField2D({
                             "#b45309"
                           );
                           onActivateEntityItem();
+                          setFieldChatter({
+                            speaker: getJunseonSpeaker("victory"),
+                            text: `[${entityItem.name}] 가동 완료! 이제 [${caseFile.entityName}]에게 다가가 정체를 밝혀내자!`,
+                            side: "right",
+                          });
                         }
                         setActiveModal(null);
                       }}
@@ -1962,8 +2109,13 @@ export function ExpeditionField2D({
                 </div>
               )}
 
-              {activeQuizModal && activeQuizQuestion && (
+              {activeQuizModal && activeQuizQuestion && quizDialogueSpeaker && (
                 <div className="space-y-4">
+                  <RpgDialogueBox
+                    speaker={quizDialogueSpeaker}
+                    side={quizDialogueSide}
+                    text={quizDialogueText}
+                  />
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] font-bold">
                       <span className="text-[#9b2c2c]">
@@ -1977,11 +2129,6 @@ export function ExpeditionField2D({
                           </span>
                         )}
                     </div>
-                    {activeQuizQuestion.sceneLead && (
-                      <p className="rounded-lg bg-[#f7f7f5] px-3.5 py-2 text-[13px] text-stone-700 [word-break:keep-all]">
-                        {activeQuizQuestion.sceneLead}
-                      </p>
-                    )}
                     <p className="text-[16px] font-bold text-stone-900 leading-snug [word-break:keep-all] pt-1">
                       {activeQuizQuestion.prompt}
                     </p>
@@ -2041,21 +2188,35 @@ export function ExpeditionField2D({
                   )}
 
                   <div className="flex justify-end">
-                    <Button
-                      type="button"
-                      onClick={() => setActiveModal(null)}
-                      className="rounded-xl bg-[#1e3a5f] text-white px-5"
-                    >
-                      {activeQuizAnswered
-                        ? "확인 · 탐험 계속하기"
-                        : "나중에 풀고 이동"}
-                    </Button>
+                      <Button
+                        type="button"
+                        onClick={() => setActiveModal(null)}
+                        className="rounded-xl bg-[#1e3a5f] text-white px-5"
+                      >
+                        {activeQuizAnswered
+                          ? "확인 · 탐험 계속하기"
+                          : "나중에 풀고 이동"}
+                      </Button>
+                    </div>
                   </div>
-                </div>
               )}
 
               {activeModal.kind === "drill" && (
                 <div className="space-y-4">
+                  <RpgDialogueBox
+                    speaker={
+                      drillDone || drillJustDone
+                        ? getJunseonSpeaker("victory")
+                        : getEntitySpeaker(caseFile)
+                    }
+                    side={drillDone || drillJustDone ? "right" : "left"}
+                    text={
+                      drillDone || drillJustDone
+                        ? "격리 프로토콜 완수! 이상 개체의 폭주가 멈추고 3구역 결계가 열렸어!"
+                        : "크르르... 네가 과연 뒤섞인 역사의 단서들을 올바르게 맞추고 나를 봉인할 수 있을까?"
+                    }
+                    compact
+                  />
                   <CaseDrillRunner
                     drill={caseFile.drill}
                     completed={drillDone || drillJustDone}
@@ -2063,6 +2224,11 @@ export function ExpeditionField2D({
                       playSocialSfx("bossHit", sfxEnabled);
                       setDrillJustDone(true);
                       onDrillComplete();
+                      setFieldChatter({
+                        speaker: getJunseonSpeaker("victory"),
+                        text: "개체 완전 격리 성공! 2차 결계가 열렸으니 3구역에 갇힌 실종자들을 구하러 가자!",
+                        side: "right",
+                      });
                     }}
                   />
                   {(drillDone || drillJustDone) && (
@@ -2081,6 +2247,24 @@ export function ExpeditionField2D({
 
               {activeModal.kind === "portal" && modalNodeExitChoice && (
                 <div className="space-y-4">
+                  <RpgDialogueBox
+                    speaker={
+                      exitRitualDone && modalNodeExitChoice.isTrueExit
+                        ? getJunseonSpeaker("victory")
+                        : getSeniorSpeaker(caseFile, "senior")
+                    }
+                    side={
+                      exitRitualDone && modalNodeExitChoice.isTrueExit
+                        ? "right"
+                        : "left"
+                    }
+                    text={
+                      exitRitualDone && modalNodeExitChoice.isTrueExit
+                        ? "정확히 일치해! 구출한 분들과 함께 현실 세계로 탈출하자!"
+                        : "조심해 준선! 잘못된 탈출법을 고르면 구역에 갇힐 수 있어. 선배 탐사일지에 적힌 탈출 수칙과 똑같은지 확인해 봐!"
+                    }
+                    compact
+                  />
                   <div className="rounded-xl border border-stone-200 bg-[#fafaf8] p-4 space-y-1.5">
                     <p className="text-[13px] font-bold text-[#1e3a5f] inline-flex items-center gap-1.5">
                       <LogOut className="h-4 w-4" />
@@ -2137,6 +2321,19 @@ export function ExpeditionField2D({
           </div>
         )}
       </div>
+
+      {/* Classic RPG Live Character Portrait Dialogue Strip */}
+      <RpgDialogueBox
+        speaker={fieldChatter.speaker}
+        text={fieldChatter.text}
+        side={fieldChatter.side}
+        variant="dark"
+        compact
+        actionLabel={exitRitualDone ? undefined : "선배 일지 열기"}
+        onAction={
+          exitRitualDone ? undefined : () => setActiveModal({ kind: "seniorLog" })
+        }
+      />
 
       {/* Bottom Interactive Controls Dock */}
       <div className="rounded-2xl border border-stone-200 bg-white p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-4">
@@ -2237,7 +2434,7 @@ export function ExpeditionField2D({
       </div>
 
       {/* Bottom quick mini progress strip */}
-      <div className="grid grid-cols-3 gap-2 text-[13px] font-semibold">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[13px] font-semibold">
         <div
           className={cn(
             "rounded-xl border px-3 py-2 flex items-center justify-between gap-2",
