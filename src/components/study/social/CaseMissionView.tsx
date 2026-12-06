@@ -11,6 +11,7 @@ import {
   ChevronUp,
   Compass,
   DoorOpen,
+  FileSearch,
   FileText,
   Gamepad2,
   LayoutList,
@@ -31,6 +32,10 @@ import { ExpeditionField2D } from "@/components/study/social/ExpeditionField2D";
 import { ExpeditionField3D } from "@/components/study/social/ExpeditionField3D";
 import { RpgDialogueBox } from "@/components/study/social/RpgDialogueBox";
 import { SeniorMarginNotes } from "@/components/study/social/SeniorMarginNotes";
+import {
+  QuizTextbookHint,
+  TextbookStudyDrawer,
+} from "@/components/study/social/TextbookStudyDrawer";
 import { Button } from "@/components/ui/button";
 import { SOCIAL_CASE_FILES } from "@/lib/study/social-grade5-data";
 import {
@@ -69,6 +74,7 @@ interface CaseMissionViewProps {
   onBack: () => void;
   onSelectCase: (caseId: string) => void;
   onReadGuidelines: () => void;
+  onBonusRp?: (amount: number) => void;
   onDrillComplete: () => void;
   onUnlockFixedItem: (itemId: string) => void;
   onAnswerQuestion: (question: CaseQuestion, isCorrect: boolean) => void;
@@ -81,12 +87,14 @@ interface CaseMissionViewProps {
 }
 
 function QuizStageCard({
+  caseFile,
   question,
   indexLabel,
   pickedOption,
   onSelectOption,
   rescueMode,
 }: {
+  caseFile: SocialCaseFile;
   question: CaseQuestion;
   indexLabel: string;
   pickedOption: number | undefined;
@@ -157,6 +165,10 @@ function QuizStageCard({
         </blockquote>
       )}
 
+      {!answered && (
+        <QuizTextbookHint caseFile={caseFile} question={question} />
+      )}
+
       <div className="space-y-2 pt-1">
         {question.options.map((opt, optIdx) => {
           const isPicked = pickedOption === optIdx;
@@ -214,6 +226,7 @@ export function CaseMissionView({
   onBack,
   onSelectCase,
   onReadGuidelines,
+  onBonusRp,
   onDrillComplete,
   onUnlockFixedItem,
   onAnswerQuestion,
@@ -236,6 +249,8 @@ export function CaseMissionView({
   const [combo, setCombo] = useState(0);
   const [stage, setStage] = useState<ExpeditionStage>("briefing");
   const [showGuidelines, setShowGuidelines] = useState(false);
+  const [showTextbookDrawer, setShowTextbookDrawer] = useState(false);
+  const [inspectedClueIds, setInspectedClueIds] = useState<string[]>([]);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [entryRitualDone, setEntryRitualDone] = useState(false);
   const [entityItemActivated, setEntityItemActivated] = useState(false);
@@ -477,6 +492,17 @@ export function CaseMissionView({
                 type="button"
                 onClick={() => {
                   if (!stepProgress.guidelinesRead) onReadGuidelines();
+                  setShowTextbookDrawer(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50/70 px-3 py-1.5 text-[13px] font-bold text-teal-900 hover:bg-teal-100/70 transition-colors tabular-nums"
+              >
+                <FileSearch className="h-3.5 w-3.5" />
+                <span>교과서 꼼꼼 돋보기 ({inspectedClueIds.length}/4)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!stepProgress.guidelinesRead) onReadGuidelines();
                   setShowGuidelines((v) => !v);
                 }}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#f7f7f5] px-3 py-1.5 text-[13px] font-semibold text-stone-800 hover:border-[#1e3a5f] transition-colors"
@@ -638,6 +664,17 @@ export function CaseMissionView({
                 type="button"
                 onClick={() => {
                   if (!stepProgress.guidelinesRead) onReadGuidelines();
+                  setShowTextbookDrawer(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50/70 px-3 py-1.5 text-[13px] font-bold text-teal-900 hover:bg-teal-100/70 transition-colors tabular-nums"
+              >
+                <FileSearch className="h-3.5 w-3.5" />
+                <span>교과서 꼼꼼 돋보기 ({inspectedClueIds.length}/4)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!stepProgress.guidelinesRead) onReadGuidelines();
                   setShowGuidelines((v) => !v);
                 }}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#f7f7f5] px-3 py-2 text-[13px] font-semibold text-stone-800 hover:border-[#1e3a5f] transition-colors"
@@ -736,12 +773,20 @@ export function CaseMissionView({
             exitRitualDone={exitRitualDone}
             exitAttemptWarning={exitAttemptWarning}
             exitChoices={exitChoices}
+            inspectedClueIds={inspectedClueIds}
             runNumber={runNumber}
             runScore={runScore}
             rescuedThisRun={rescuedThisRun}
             combo={combo}
             onExecuteEntryRitual={() => setEntryRitualDone(true)}
             onActivateEntityItem={() => setEntityItemActivated(true)}
+            onInspectClue={(clueId) => {
+              if (!inspectedClueIds.includes(clueId)) {
+                setInspectedClueIds((prev) => [...prev, clueId]);
+                onBonusRp?.(15);
+              }
+            }}
+            onOpenTextbookDrawer={() => setShowTextbookDrawer(true)}
             onSelectOption={handleOptionSelect}
             onDrillComplete={onDrillComplete}
             onTryExit={(isTrueExit) => {
@@ -850,6 +895,7 @@ export function CaseMissionView({
             {bundle.entry.map((q, idx) => (
               <QuizStageCard
                 key={`${runSeed}-${q.id}`}
+                caseFile={caseFile}
                 question={q}
                 indexLabel={`관문 문제 ${idx + 1} / 2`}
                 pickedOption={answers[q.id]}
@@ -933,6 +979,7 @@ export function CaseMissionView({
             {bundle.entity.map((q, idx) => (
               <QuizStageCard
                 key={`${runSeed}-${q.id}`}
+                caseFile={caseFile}
                 question={q}
                 indexLabel={`개체 대결 ${idx + 1} / 2`}
                 pickedOption={answers[q.id]}
@@ -1024,6 +1071,7 @@ export function CaseMissionView({
             {bundle.rescue.map((q, idx) => (
               <QuizStageCard
                 key={`${runSeed}-${q.id}`}
+                caseFile={caseFile}
                 question={q}
                 indexLabel={`구조 요청 ${idx + 1} / 2`}
                 pickedOption={answers[q.id]}
@@ -1288,6 +1336,13 @@ export function CaseMissionView({
             )}
           </div>
         </section>
+      )}
+      {showTextbookDrawer && (
+        <TextbookStudyDrawer
+          caseFile={caseFile}
+          inspectedClueIds={inspectedClueIds}
+          onClose={() => setShowTextbookDrawer(false)}
+        />
       )}
     </div>
   );

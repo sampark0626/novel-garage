@@ -7,7 +7,9 @@ import {
   Compass,
   DoorOpen,
   Eye,
+  FileSearch,
   Flame,
+  Footprints,
   LogOut,
   RotateCcw,
   RotateCw,
@@ -30,13 +32,35 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { CaseDrillRunner } from "@/components/study/social/CaseDrills";
 import { RpgDialogueBox } from "@/components/study/social/RpgDialogueBox";
 import { SeniorMarginNotes } from "@/components/study/social/SeniorMarginNotes";
+import {
+  FieldClueInspectorModal,
+  QuizTextbookHint,
+} from "@/components/study/social/TextbookStudyDrawer";
 import { Button } from "@/components/ui/button";
+import {
+  animateArticulatedCharacter,
+  buildArticulatedCharacter,
+  buildInteractiveNode3D,
+  buildSiteEnvProp,
+  type BuiltNode3D,
+  type CharacterAnimState,
+} from "@/lib/study/social-3d-entities";
 import {
   createEerieBossTextures,
   createFloorVortexTexture,
   createHanokWallTextures,
   createStoneCourtyardTextures,
 } from "@/lib/study/social-3d-textures";
+import {
+  BARRIER1_X,
+  BARRIER2_X,
+  getSiteWorldLayout,
+  WORLD_MAX_X,
+  WORLD_MAX_Z,
+  WORLD_MIN_X,
+  WORLD_MIN_Z,
+  type NodeKind,
+} from "@/lib/study/social-3d-worlds";
 import { getSiteMapTheme } from "@/lib/study/social-map-data";
 import {
   getEntitySpeaker,
@@ -60,12 +84,15 @@ interface ExpeditionField3DProps {
   exitRitualDone: boolean;
   exitAttemptWarning: boolean;
   exitChoices: Array<{ text: string; isTrueExit: boolean }>;
+  inspectedClueIds: string[];
   runNumber: number;
   runScore: number;
   rescuedThisRun: number;
   combo: number;
   onExecuteEntryRitual: () => void;
   onActivateEntityItem: () => void;
+  onInspectClue: (clueId: string) => void;
+  onOpenTextbookDrawer: () => void;
   onSelectOption: (q: CaseQuestion, optionIdx: number) => void;
   onDrillComplete: () => void;
   onTryExit: (isTrueExit: boolean) => void;
@@ -73,20 +100,6 @@ interface ExpeditionField3DProps {
   onUnlockFixedItem: (itemId: string) => void;
   onSwitchTo2D?: () => void;
 }
-
-type NodeKind =
-  | "seniorBoard"
-  | "entryAltar"
-  | "gateQuiz1"
-  | "gateQuiz2"
-  | "itemPedestal"
-  | "entityQuiz1"
-  | "entityQuiz2"
-  | "drillConsole"
-  | "rescue1"
-  | "rescue2"
-  | "portalA"
-  | "portalB";
 
 interface WorldNodeSpec {
   id: NodeKind;
@@ -103,6 +116,7 @@ type ActiveModal =
   | { kind: "seniorLog" }
   | { kind: "entryRitual" }
   | { kind: "itemPedestal" }
+  | { kind: "clue"; clueIndex: number }
   | {
       kind: "quiz";
       question: CaseQuestion;
@@ -112,28 +126,6 @@ type ActiveModal =
   | { kind: "drill" }
   | { kind: "portal"; portalIndex: 0 | 1 }
   | null;
-
-const BARRIER1_X = -7.5;
-const BARRIER2_X = 7.5;
-const WORLD_MIN_X = -22.5;
-const WORLD_MAX_X = 22.5;
-const WORLD_MIN_Z = -10.5;
-const WORLD_MAX_Z = 10.5;
-
-const NODE_COORDS: Record<NodeKind, { x: number; z: number }> = {
-  seniorBoard: { x: -18.2, z: -6.2 },
-  entryAltar: { x: -14.2, z: 0 },
-  gateQuiz1: { x: -11.0, z: -5.4 },
-  gateQuiz2: { x: -11.0, z: 5.4 },
-  itemPedestal: { x: -3.8, z: -5.8 },
-  entityQuiz1: { x: -2.5, z: -2.2 },
-  entityQuiz2: { x: 2.5, z: 2.2 },
-  drillConsole: { x: 3.8, z: 6.0 },
-  rescue1: { x: 12.6, z: -5.2 },
-  rescue2: { x: 12.6, z: 5.2 },
-  portalA: { x: 19.6, z: -4.6 },
-  portalB: { x: 19.6, z: 4.6 },
-};
 
 const CASE_SKY_HEX: Record<string, number> = {
   "case-01": 0xdbe4ee,
@@ -147,102 +139,6 @@ const CASE_SKY_HEX: Record<string, number> = {
   "case-09": 0xc4ccd4,
 };
 
-function buildHumanoidMesh(
-  coatColor: number,
-  accentColor: number,
-  isHero: boolean
-) {
-  const group = new THREE.Group();
-
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color: coatColor,
-    roughness: 0.65,
-  });
-  const accentMat = new THREE.MeshStandardMaterial({
-    color: accentColor,
-    roughness: 0.5,
-  });
-  const skinMat = new THREE.MeshStandardMaterial({
-    color: 0xfde68a,
-    roughness: 0.7,
-  });
-  const darkMat = new THREE.MeshStandardMaterial({
-    color: 0x1c1917,
-    roughness: 0.8,
-  });
-
-  // Legs
-  const legGeo = new THREE.BoxGeometry(0.24, 0.56, 0.24);
-  const leftLeg = new THREE.Mesh(legGeo, darkMat);
-  leftLeg.position.set(-0.18, 0.28, 0);
-  leftLeg.castShadow = true;
-  const rightLeg = new THREE.Mesh(legGeo, darkMat);
-  rightLeg.position.set(0.18, 0.28, 0);
-  rightLeg.castShadow = true;
-
-  // Torso Coat
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.82, 0.44), bodyMat);
-  torso.position.y = 0.96;
-  torso.castShadow = true;
-
-  // Scarf / Collar
-  const scarf = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.48), accentMat);
-  scarf.position.y = 1.34;
-
-  // Backpack if hero
-  if (isHero) {
-    const pack = new THREE.Mesh(
-      new THREE.BoxGeometry(0.52, 0.56, 0.24),
-      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.75 })
-    );
-    pack.position.set(0, 0.98, -0.3);
-    pack.castShadow = true;
-    group.add(pack);
-  }
-
-  // Arms
-  const armGeo = new THREE.BoxGeometry(0.2, 0.62, 0.2);
-  const leftArm = new THREE.Mesh(armGeo, bodyMat);
-  leftArm.position.set(-0.48, 0.96, 0);
-  leftArm.castShadow = true;
-  const rightArm = new THREE.Mesh(armGeo, bodyMat);
-  rightArm.position.set(0.48, 0.96, 0);
-  rightArm.castShadow = true;
-
-  // Head + Hair/Cap
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 14), skinMat);
-  head.position.y = 1.66;
-  head.castShadow = true;
-
-  const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.34, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
-    darkMat
-  );
-  hair.position.y = 1.71;
-
-  // Eyes facing +Z locally
-  const eyeGeo = new THREE.SphereGeometry(0.04, 8, 8);
-  const leftEye = new THREE.Mesh(eyeGeo, darkMat);
-  leftEye.position.set(-0.11, 1.66, 0.29);
-  const rightEye = new THREE.Mesh(eyeGeo, darkMat);
-  rightEye.position.set(0.11, 1.66, 0.29);
-
-  group.add(
-    leftLeg,
-    rightLeg,
-    torso,
-    scarf,
-    leftArm,
-    rightArm,
-    head,
-    hair,
-    leftEye,
-    rightEye
-  );
-
-  return { group, leftLeg, rightLeg, leftArm, rightArm };
-}
-
 function disposeObjectTree(root: THREE.Object3D) {
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
@@ -251,9 +147,15 @@ function disposeObjectTree(root: THREE.Object3D) {
     }
     if (mesh.material) {
       if (Array.isArray(mesh.material)) {
-        mesh.material.forEach((m) => m.dispose());
+        mesh.material.forEach((m) => {
+          const mat = m as THREE.MeshStandardMaterial;
+          if (mat.map) mat.map.dispose();
+          m.dispose();
+        });
       } else {
-        mesh.material.dispose();
+        const mat = mesh.material as THREE.MeshStandardMaterial;
+        if (mat.map && (obj as THREE.Sprite).isSprite) mat.map.dispose();
+        mat.dispose();
       }
     }
   });
@@ -269,12 +171,15 @@ export function ExpeditionField3D({
   exitRitualDone,
   exitAttemptWarning,
   exitChoices,
+  inspectedClueIds,
   runNumber,
   runScore,
   rescuedThisRun,
   combo,
   onExecuteEntryRitual,
   onActivateEntityItem,
+  onInspectClue,
+  onOpenTextbookDrawer,
   onSelectOption,
   onDrillComplete,
   onTryExit,
@@ -282,7 +187,9 @@ export function ExpeditionField3D({
   onUnlockFixedItem,
   onSwitchTo2D,
 }: ExpeditionField3DProps) {
+  const layout = useMemo(() => getSiteWorldLayout(caseFile.id), [caseFile.id]);
   const [cameraView, setCameraView] = useState<"third" | "first">("third");
+  const [sprintToggle, setSprintToggle] = useState(false);
   const [sfxEnabled, setSfxEnabled] = useState(true);
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [drillJustDone, setDrillJustDone] = useState(false);
@@ -293,7 +200,7 @@ export function ExpeditionField3D({
     side: "left" | "right";
   }>(() => ({
     speaker: getSeniorSpeaker(caseFile, "senior"),
-    text: `준선 요원, 3D 현장 [${caseFile.siteName}] 도착! 1인칭·3인칭 시점을 오가며 구역 진입 제단부터 조사해 줘`,
+    text: `준선 요원, 넓어진 3D 유적지 [${caseFile.siteName}] 출동! 구석구석의 사료 돋보기도 감식하며 진입 제단으로 가자`,
     side: "left",
   }));
 
@@ -307,14 +214,18 @@ export function ExpeditionField3D({
     yaw: number;
     pitch: number;
     moving: boolean;
+    sprinting: boolean;
     stepTimer: number;
+    dustTimer: number;
   }>({
-    x: -19,
-    z: 0,
+    x: layout.spawn.x,
+    z: layout.spawn.z,
     yaw: 0,
-    pitch: -0.06,
+    pitch: -0.05,
     moving: false,
+    sprinting: false,
     stepTimer: 0,
+    dustTimer: 0,
   });
   const walkTargetRef = useRef<{
     x: number;
@@ -324,6 +235,11 @@ export function ExpeditionField3D({
   const keysRef = useRef<Set<string>>(new Set());
   const dpadRef = useRef<{ fwd: number; turn: number }>({ fwd: 0, turn: 0 });
   const cameraViewRef = useRef<"third" | "first">("third");
+  const sprintToggleRef = useRef(false);
+  const heroActionRef = useRef<{
+    kind: "none" | "celebrate" | "cast";
+    until: number;
+  }>({ kind: "none", until: 0 });
   const trailRef = useRef<Array<{ x: number; z: number }>>([]);
   const shakeRef = useRef(0);
   const fxQueueRef = useRef<
@@ -331,6 +247,7 @@ export function ExpeditionField3D({
       | { kind: "burst"; x: number; y: number; z: number; color: number; count: number }
       | { kind: "beam"; sx: number; sz: number; tx: number; tz: number; color: number }
       | { kind: "ring"; x: number; z: number; color: number }
+      | { kind: "dust"; x: number; z: number }
     >
   >([]);
   const prevBarriersRef = useRef({ b1: false, b2: false });
@@ -386,10 +303,14 @@ export function ExpeditionField3D({
                         ? "portalA"
                         : null;
 
+    const c = layout.nodes;
+    const clueDone = (idx: number) =>
+      inspectedClueIds.includes(`clue-${caseFile.id}-${idx}`);
+
     return [
       {
         id: "seniorBoard",
-        ...NODE_COORDS.seniorBoard,
+        ...c.seniorBoard,
         label: "선배 탐사일지 게시판",
         badge: "일지 열람",
         unlocked: true,
@@ -398,7 +319,7 @@ export function ExpeditionField3D({
       },
       {
         id: "entryAltar",
-        ...NODE_COORDS.entryAltar,
+        ...c.entryAltar,
         label: "구역 진입 제단",
         badge: entryRitualDone ? "진입 의식 완료" : "진입 절차 실행",
         unlocked: true,
@@ -407,8 +328,8 @@ export function ExpeditionField3D({
       },
       {
         id: "gateQuiz1",
-        ...NODE_COORDS.gateQuiz1,
-        label: `진입 관문 ① ${gateQ1.conceptTitle}`,
+        ...c.gateQuiz1,
+        label: `석등 관문 1 · ${gateQ1.conceptTitle}`,
         badge: answers[gateQ1.id] !== undefined ? "해독 완료" : "관문 퀴즈 1",
         unlocked: true,
         completed: answers[gateQ1.id] !== undefined,
@@ -416,17 +337,26 @@ export function ExpeditionField3D({
       },
       {
         id: "gateQuiz2",
-        ...NODE_COORDS.gateQuiz2,
-        label: `진입 관문 ② ${gateQ2.conceptTitle}`,
+        ...c.gateQuiz2,
+        label: `석등 관문 2 · ${gateQ2.conceptTitle}`,
         badge: answers[gateQ2.id] !== undefined ? "해독 완료" : "관문 퀴즈 2",
         unlocked: true,
         completed: answers[gateQ2.id] !== undefined,
         isObjective: firstObjective === "gateQuiz2",
       },
       {
+        id: "clue1",
+        ...c.clue1,
+        label: "사료 돋보기 #1",
+        badge: clueDone(0) ? "감식 완료" : "+15 RP 사료",
+        unlocked: true,
+        completed: clueDone(0),
+        isObjective: false,
+      },
+      {
         id: "itemPedestal",
-        ...NODE_COORDS.itemPedestal,
-        label: `핵심 장비 제단 · ${entityItem.name}`,
+        ...c.itemPedestal,
+        label: `유물 전시함 · ${entityItem.name}`,
         badge: entityItemActivated ? "장비 가동 중" : "개념 장비 획득",
         unlocked: barrier1Open,
         completed: entityItemActivated,
@@ -434,53 +364,80 @@ export function ExpeditionField3D({
       },
       {
         id: "entityQuiz1",
-        ...NODE_COORDS.entityQuiz1,
-        label: `개체 격돌 ① ${entityQ1.conceptTitle}`,
-        badge: answers[entityQ1.id] !== undefined ? "파동 약화" : "이상 개체 1차",
+        ...c.entityQuiz1,
+        label: `아종 개체 1 · ${entityQ1.conceptTitle}`,
+        badge: answers[entityQ1.id] !== undefined ? "정화 완료" : "이상 개체 1차",
         unlocked: barrier1Open,
         completed: answers[entityQ1.id] !== undefined,
         isObjective: firstObjective === "entityQuiz1",
       },
       {
         id: "entityQuiz2",
-        ...NODE_COORDS.entityQuiz2,
-        label: `개체 격돌 ② ${entityQ2.conceptTitle}`,
-        badge: answers[entityQ2.id] !== undefined ? "파동 약화" : "이상 개체 2차",
+        ...c.entityQuiz2,
+        label: `아종 개체 2 · ${entityQ2.conceptTitle}`,
+        badge: answers[entityQ2.id] !== undefined ? "정화 완료" : "이상 개체 2차",
         unlocked: barrier1Open,
         completed: answers[entityQ2.id] !== undefined,
         isObjective: firstObjective === "entityQuiz2",
       },
       {
+        id: "clue2",
+        ...c.clue2,
+        label: "사료 돋보기 #2",
+        badge: clueDone(1) ? "감식 완료" : "+15 RP 사료",
+        unlocked: barrier1Open,
+        completed: clueDone(1),
+        isObjective: false,
+      },
+      {
+        id: "clue3",
+        ...c.clue3,
+        label: "사료 돋보기 #3",
+        badge: clueDone(2) ? "감식 완료" : "+15 RP 사료",
+        unlocked: barrier1Open,
+        completed: clueDone(2),
+        isObjective: false,
+      },
+      {
         id: "drillConsole",
-        ...NODE_COORDS.drillConsole,
+        ...c.drillConsole,
         label: caseFile.drill.title,
-        badge: drillDone || drillJustDone ? "격리 완료" : "최종 격리 드릴",
+        badge: drillDone || drillJustDone ? "격리 완료" : "최종 격리 콘솔",
         unlocked: barrier1Open,
         completed: drillDone || drillJustDone,
         isObjective: firstObjective === "drillConsole",
       },
       {
         id: "rescue1",
-        ...NODE_COORDS.rescue1,
+        ...c.rescue1,
         label: `실종자: ${rescueQ1.trappedPerson ?? "첫 번째 연구원"}`,
-        badge: answers[rescueQ1.id] !== undefined ? "구조 처리 완료" : "구조 요청 1",
+        badge: answers[rescueQ1.id] !== undefined ? "구조 합류" : "구조 요청 1",
         unlocked: barrier2Open,
         completed: answers[rescueQ1.id] !== undefined,
         isObjective: firstObjective === "rescue1",
       },
       {
         id: "rescue2",
-        ...NODE_COORDS.rescue2,
+        ...c.rescue2,
         label: `실종자: ${rescueQ2.trappedPerson ?? "두 번째 연구원"}`,
-        badge: answers[rescueQ2.id] !== undefined ? "구조 처리 완료" : "구조 요청 2",
+        badge: answers[rescueQ2.id] !== undefined ? "구조 합류" : "구조 요청 2",
         unlocked: barrier2Open,
         completed: answers[rescueQ2.id] !== undefined,
         isObjective: firstObjective === "rescue2",
       },
       {
+        id: "clue4",
+        ...c.clue4,
+        label: "사료 돋보기 #4",
+        badge: clueDone(3) ? "감식 완료" : "+15 RP 사료",
+        unlocked: barrier2Open,
+        completed: clueDone(3),
+        isObjective: false,
+      },
+      {
         id: "portalA",
-        ...NODE_COORDS.portalA,
-        label: "탈출 포털 A",
+        ...c.portalA,
+        label: "석조 탈출 포털 A",
         badge: rescueQuizzesDone ? "탈출구 확인" : "구조 후 개방",
         unlocked: barrier2Open && rescueQuizzesDone,
         completed: exitRitualDone && exitChoices[0]?.isTrueExit,
@@ -488,8 +445,8 @@ export function ExpeditionField3D({
       },
       {
         id: "portalB",
-        ...NODE_COORDS.portalB,
-        label: "탈출 포털 B",
+        ...c.portalB,
+        label: "석조 탈출 포털 B",
         badge: rescueQuizzesDone ? "탈출구 확인" : "구조 후 개방",
         unlocked: barrier2Open && rescueQuizzesDone,
         completed: exitRitualDone && exitChoices[1]?.isTrueExit,
@@ -501,6 +458,7 @@ export function ExpeditionField3D({
     barrier1Open,
     barrier2Open,
     caseFile.drill.title,
+    caseFile.id,
     drillDone,
     drillJustDone,
     entityItem.name,
@@ -512,6 +470,8 @@ export function ExpeditionField3D({
     exitRitualDone,
     gateQ1,
     gateQ2,
+    inspectedClueIds,
+    layout.nodes,
     rescueQ1,
     rescueQ2,
     rescueQuizzesDone,
@@ -519,12 +479,12 @@ export function ExpeditionField3D({
 
   const currentObjectiveText = useMemo(() => {
     if (!entryRitualDone) return "구역 진입 제단으로 걸어가 진입 수칙을 실행하세요";
-    if (!entryQuizzesDone) return "관문 기둥 2곳에서 퀴즈를 풀어 1차 결계를 여세요";
-    if (!entityItemActivated) return `2구역 [${entityItem.name}] 제단을 가동하세요`;
-    if (!entityQuizzesDone) return `이상 개체(${caseFile.entityName})와 2차례 맞서세요`;
-    if (!(drillDone || drillJustDone)) return "격리 드릴 장치에서 최종 격리를 완료하세요";
-    if (!rescueQuizzesDone) return "3구역에 갇힌 실종자 2명을 모두 구출하세요";
-    if (!exitRitualDone) return "포털 A/B 중 선배 일지의 진짜 탈출 포털을 선택하세요";
+    if (!entryQuizzesDone) return "석등 관문 2곳에서 퀴즈를 풀어 1차 결계를 여세요";
+    if (!entityItemActivated) return `2구역 [${entityItem.name}] 전시함을 가동하세요`;
+    if (!entityQuizzesDone) return `2구역 아종 개체 2곳을 정화하고 [${caseFile.entityName}]에 맞서세요`;
+    if (!(drillDone || drillJustDone)) return "격리 콘솔 장치에서 최종 격리를 완료하세요";
+    if (!rescueQuizzesDone) return "3구역 보호막에 갇힌 실종자 2명을 구출하세요";
+    if (!exitRitualDone) return "석조 포털 A/B 중 선배 일지의 진짜 탈출 포털을 선택하세요";
     return "탈출 준비 완료! [내 탐사일지 작성] 버튼을 누르세요";
   }, [
     caseFile.entityName,
@@ -583,6 +543,18 @@ export function ExpeditionField3D({
         case "drillConsole":
           setActiveModal({ kind: "drill" });
           break;
+        case "clue1":
+          setActiveModal({ kind: "clue", clueIndex: 0 });
+          break;
+        case "clue2":
+          setActiveModal({ kind: "clue", clueIndex: 1 });
+          break;
+        case "clue3":
+          setActiveModal({ kind: "clue", clueIndex: 2 });
+          break;
+        case "clue4":
+          setActiveModal({ kind: "clue", clueIndex: 3 });
+          break;
         case "rescue1":
           setActiveModal({
             kind: "quiz",
@@ -618,6 +590,14 @@ export function ExpeditionField3D({
       return next;
     });
   }, [sfxEnabled]);
+
+  const toggleSprintMode = useCallback(() => {
+    setSprintToggle((prev) => {
+      const next = !prev;
+      sprintToggleRef.current = next;
+      return next;
+    });
+  }, []);
 
   const latestRef = useRef({
     worldNodes,
@@ -667,7 +647,7 @@ export function ExpeditionField3D({
     entityItem,
   ]);
 
-  // Keyboard listener
+  // Keyboard listener (WASD/Arrows, Shift sprint, V perspective, Space interact)
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       const code = e.code;
@@ -677,6 +657,10 @@ export function ExpeditionField3D({
       }
       if (latestRef.current.activeModal) return;
 
+      if (code === "ShiftLeft" || code === "ShiftRight") {
+        keysRef.current.add(code);
+        return;
+      }
       if (code === "KeyV") {
         e.preventDefault();
         toggleCameraView();
@@ -702,7 +686,7 @@ export function ExpeditionField3D({
         const p = playerStateRef.current;
         const nodes = latestRef.current.worldNodes;
         let best: WorldNodeSpec | null = null;
-        let bestDist = 4.5;
+        let bestDist = 5.2;
         for (const n of nodes) {
           if (!n.unlocked) continue;
           const d = Math.hypot(n.x - p.x, n.z - p.z);
@@ -734,7 +718,7 @@ export function ExpeditionField3D({
     };
   }, [openNodeModal, toggleCameraView]);
 
-  // Three.js WebGL Engine Setup & Main Loop
+  // Three.js WebGL Engine Setup & Main Loop (96m x 48m expanded world)
   useEffect(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
@@ -761,20 +745,17 @@ export function ExpeditionField3D({
     const scene = new THREE.Scene();
     const skyHex = CASE_SKY_HEX[caseFile.id] ?? 0xdbe4ee;
     scene.background = new THREE.Color(skyHex);
-    scene.fog = new THREE.FogExp2(skyHex, 0.0075);
+    scene.fog = new THREE.FogExp2(skyHex, 0.0055);
 
-    // PBR Image-Based Lighting (RoomEnvironment + PMREMGenerator, Threejs-realistic-rendering pattern)
     const pmrem = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
     const envRT = pmrem.fromScene(roomEnv, 0.04);
     scene.environment = envRT.texture;
     scene.environmentIntensity = 0.28;
 
-    const camera = new THREE.PerspectiveCamera(56, 16 / 9, 0.1, 180);
+    const camera = new THREE.PerspectiveCamera(56, 16 / 9, 0.1, 240);
     scene.add(camera);
 
-    // Optional HDR Post-Processing (EffectComposer + UnrealBloomPass + OutputPass)
-    // High luminance threshold (>1.15) blooms only emissive anomaly glow, keeping stone flagstones & photos razor-sharp.
     let composer: EffectComposer | null = null;
     let bloomPass: UnrealBloomPass | null = null;
     try {
@@ -793,12 +774,12 @@ export function ExpeditionField3D({
       bloomPass = null;
     }
 
-    // Real Historical Site Photograph Loader (Panorama + Heritage Murals)
+    // Load Real Historic Site Photographs + Eerie Entity Portrait
     const texLoader = new THREE.TextureLoader();
     const panoTex = texLoader.load(theme.sitePhotoSrc);
     panoTex.colorSpace = THREE.SRGBColorSpace;
     panoTex.wrapS = THREE.RepeatWrapping;
-    panoTex.repeat.set(3, 1);
+    panoTex.repeat.set(4, 1);
 
     const muralTex = texLoader.load(theme.sitePhotoSrc);
     muralTex.colorSpace = THREE.SRGBColorSpace;
@@ -806,9 +787,9 @@ export function ExpeditionField3D({
     const entityPortraitTex = texLoader.load(entityPortraitSrc);
     entityPortraitTex.colorSpace = THREE.SRGBColorSpace;
 
-    // 360-degree Real Historical Site Panorama Horizon Cylinder
+    // 360-degree Real Site Photo Panorama Cylinder around 96x48 Courtyard
     const panoMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(46, 46, 22, 48, 1, true),
+      new THREE.CylinderGeometry(74, 74, 34, 48, 1, true),
       new THREE.MeshBasicMaterial({
         map: panoTex,
         color: 0xd8d8dc,
@@ -816,23 +797,23 @@ export function ExpeditionField3D({
         fog: false,
       })
     );
-    panoMesh.position.y = 9.2;
+    panoMesh.position.y = 14;
     scene.add(panoMesh);
 
-    // Procedural PBR Granite Stone / Hanok Brick / Eerie Boss Textures
-    const stoneTex = createStoneCourtyardTextures(theme.groundBg, 14, 8);
-    const pathTex = createStoneCourtyardTextures(theme.pathColor, 12, 2);
-    const wallTex = createHanokWallTextures(10, 1);
+    // Procedural PBR Stone Flagstones & Korean Brick Walls
+    const stoneTex = createStoneCourtyardTextures(theme.groundBg, 22, 12);
+    const pathTex = createStoneCourtyardTextures(theme.pathColor, 20, 3);
+    const wallTex = createHanokWallTextures(18, 1);
     const eerieTex = createEerieBossTextures(theme.accentColor);
     const vortexTex = createFloorVortexTexture();
 
-    // First-person held brass compass prop attached to camera
+    // First-Person Brass Compass Prop
     const fpCompassGroup = new THREE.Group();
     const fpRing = new THREE.Mesh(
       new THREE.CylinderGeometry(0.11, 0.11, 0.03, 20),
       new THREE.MeshStandardMaterial({
         color: 0xd97706,
-        metalness: 0.6,
+        metalness: 0.65,
         roughness: 0.3,
       })
     );
@@ -841,7 +822,7 @@ export function ExpeditionField3D({
       new THREE.MeshStandardMaterial({
         color: 0xfffbeb,
         emissive: 0xf59e0b,
-        emissiveIntensity: 0.25,
+        emissiveIntensity: 0.3,
       })
     );
     fpCompassGroup.add(fpRing, fpDial);
@@ -850,24 +831,24 @@ export function ExpeditionField3D({
     fpCompassGroup.visible = false;
     camera.add(fpCompassGroup);
 
-    // Lighting (balanced courtyard daylight + dramatic shadow depth)
+    // Lighting
     const hemi = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.52);
     scene.add(hemi);
-    const dirLight = new THREE.DirectionalLight(0xfff7ed, 0.88);
-    dirLight.position.set(14, 26, 16);
+    const dirLight = new THREE.DirectionalLight(0xfff7ed, 0.9);
+    dirLight.position.set(22, 42, 24);
     dirLight.castShadow = true;
-    dirLight.shadow.mapSize.set(1024, 1024);
-    dirLight.shadow.camera.left = -28;
-    dirLight.shadow.camera.right = 28;
-    dirLight.shadow.camera.top = 18;
-    dirLight.shadow.camera.bottom = -18;
+    dirLight.shadow.mapSize.set(1536, 1536);
+    dirLight.shadow.camera.left = -52;
+    dirLight.shadow.camera.right = 52;
+    dirLight.shadow.camera.top = 30;
+    dirLight.shadow.camera.bottom = -30;
     scene.add(dirLight);
 
-    const bossLight = new THREE.PointLight(0xdc2626, 2.2, 16);
-    bossLight.position.set(0, 2.8, 0);
+    const bossLight = new THREE.PointLight(0xdc2626, 2.5, 24);
+    bossLight.position.set(layout.bossPos.x, 3.2, layout.bossPos.z);
     scene.add(bossLight);
 
-    // Ground & Main Courtyard Road with PBR Stone Flagstone Maps
+    // Expanded 114m x 62m Courtyard Ground & Granular Flagstone Paths
     const groundMat = new THREE.MeshStandardMaterial({
       color: 0xbcb6ac,
       map: stoneTex.map,
@@ -878,13 +859,13 @@ export function ExpeditionField3D({
       metalness: 0.02,
       envMapIntensity: 0.25,
     });
-    const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(58, 32), groundMat);
+    const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(114, 62), groundMat);
     groundMesh.rotation.x = -Math.PI / 2;
     groundMesh.receiveShadow = true;
     scene.add(groundMesh);
 
     const pathMat = new THREE.MeshStandardMaterial({
-      color: 0xa8a298,
+      color: 0xa59f95,
       map: pathTex.map,
       bumpMap: pathTex.bumpMap,
       bumpScale: 0.1,
@@ -892,24 +873,23 @@ export function ExpeditionField3D({
       metalness: 0.03,
       envMapIntensity: 0.3,
     });
-    const mainRoad = new THREE.Mesh(new THREE.BoxGeometry(44, 0.06, 4.4), pathMat);
+    const mainRoad = new THREE.Mesh(new THREE.BoxGeometry(92, 0.06, 5.4), pathMat);
     mainRoad.position.set(0, 0.02, 0);
     mainRoad.receiveShadow = true;
     scene.add(mainRoad);
 
-    const crossZPositions = [-14.2, 0, 12.6, 19.6];
-    crossZPositions.forEach((cx) => {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.055, 13.4), pathMat);
+    [-30, -9.5, 9.5, 26, 40.5].forEach((cx) => {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.055, 32), pathMat);
       strip.position.set(cx, 0.02, 0);
       strip.receiveShadow = true;
       scene.add(strip);
     });
 
-    // Architectural Korean Perimeter Walls & Pillars with PBR Brick Maps
+    // Perimeter Walls + Side Walls enclosing 96m x 48m world
     const wallMat = new THREE.MeshStandardMaterial({
       map: wallTex.map,
       bumpMap: wallTex.bumpMap,
-      bumpScale: 0.07,
+      bumpScale: 0.08,
       roughness: 0.82,
     });
     const roofMat = new THREE.MeshStandardMaterial({
@@ -917,22 +897,24 @@ export function ExpeditionField3D({
       roughness: 0.55,
       metalness: 0.12,
     });
-    const northWall = new THREE.Mesh(new THREE.BoxGeometry(49, 2.2, 0.7), wallMat);
-    northWall.position.set(0, 1.1, -12);
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.72 });
+
+    const northWall = new THREE.Mesh(new THREE.BoxGeometry(98, 2.5, 0.8), wallMat);
+    northWall.position.set(0, 1.25, -24);
     northWall.castShadow = true;
     northWall.receiveShadow = true;
-    scene.add(northWall);
-
-    const northRoof = new THREE.Mesh(new THREE.BoxGeometry(50, 0.45, 1.4), roofMat);
-    northRoof.position.set(0, 2.35, -12);
-    scene.add(northRoof);
-
-    const southWall = new THREE.Mesh(new THREE.BoxGeometry(49, 1.1, 0.6), wallMat);
-    southWall.position.set(0, 0.55, 12);
+    const northRoof = new THREE.Mesh(new THREE.BoxGeometry(99, 0.5, 1.6), roofMat);
+    northRoof.position.set(0, 2.65, -24);
+    const southWall = new THREE.Mesh(new THREE.BoxGeometry(98, 1.3, 0.8), wallMat);
+    southWall.position.set(0, 0.65, 24);
     southWall.receiveShadow = true;
-    scene.add(southWall);
+    const westWall = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.8, 48.8), wallMat);
+    westWall.position.set(-49, 0.9, 0);
+    const eastWall = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.8, 48.8), wallMat);
+    eastWall.position.set(49, 0.9, 0);
+    scene.add(northWall, northRoof, southWall, westWall, eastWall);
 
-    // 3 Museum-Grade Framed Real Historical Site Photo Murals along North Courtyard (Threejs-museum pattern)
+    // 5 Museum-Grade Framed Real Site Photo Murals along North Courtyard
     const frameWoodMat = new THREE.MeshStandardMaterial({
       color: 0x292524,
       roughness: 0.55,
@@ -944,107 +926,78 @@ export function ExpeditionField3D({
       metalness: 0.05,
     });
     const muralLightMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
-    [-14.2, 0, 14.2].forEach((mx) => {
-      const backing = new THREE.Mesh(new THREE.BoxGeometry(7.8, 4.1, 0.25), frameWoodMat);
-      backing.position.set(mx, 4.5, -11.5);
-      backing.castShadow = true;
-      const photo = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 3.6), muralMat);
-      photo.position.set(mx, 4.5, -11.35);
-      const canopy = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.32, 0.85), roofMat);
-      canopy.position.set(mx, 6.65, -11.3);
-      const barLight = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.08, 0.12), muralLightMat);
-      barLight.position.set(mx, 6.45, -11.05);
+    [-34, -17, 0, 17, 34].forEach((mx) => {
+      const backing = new THREE.Mesh(new THREE.BoxGeometry(9.6, 5.0, 0.28), frameWoodMat);
+      backing.position.set(mx, 5.4, -23.4);
+      const photo = new THREE.Mesh(new THREE.PlaneGeometry(8.9, 4.45), muralMat);
+      photo.position.set(mx, 5.4, -23.22);
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.36, 0.95), roofMat);
+      canopy.position.set(mx, 8.05, -23.2);
+      const barLight = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.1, 0.14), muralLightMat);
+      barLight.position.set(mx, 7.82, -22.9);
       scene.add(backing, photo, canopy, barLight);
     });
 
-    // Decorative lanterns / stone pillars along courtyard edges
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.72 });
+    // Courtyard Stone Lantern Posts along East-West Avenue
     const glowBulbMat = new THREE.MeshStandardMaterial({
       color: 0xfbbf24,
       emissive: 0xf59e0b,
       emissiveIntensity: 1.5,
     });
-    [-20, -10, 0, 10, 20].forEach((lx) => {
-      [-10.4, 10.4].forEach((lz) => {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.2, 0.45), pillarMat);
-        post.position.set(lx, 1.1, lz);
+    [-40, -28, -16, -4, 8, 20, 32, 42].forEach((lx) => {
+      [-21.5, 21.5].forEach((lz) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.4, 0.55), pillarMat);
+        post.position.set(lx, 1.2, lz);
         post.castShadow = true;
-        scene.add(post);
-        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), glowBulbMat);
-        bulb.position.set(lx, 2.35, lz);
-        scene.add(bulb);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 10), glowBulbMat);
+        bulb.position.set(lx, 2.55, lz);
+        scene.add(post, bulb);
       });
     });
 
-    // Landmark centerpiece on north courtyard tailored to era
-    if (theme.landmarkStyle === "independence") {
-      const archL = new THREE.Mesh(new THREE.BoxGeometry(1.2, 4.2, 1.2), wallMat);
-      archL.position.set(-2.25, 2.1, -10.3);
-      const archR = new THREE.Mesh(new THREE.BoxGeometry(1.2, 4.2, 1.2), wallMat);
-      archR.position.set(2.25, 2.1, -10.3);
-      const archTop = new THREE.Mesh(new THREE.BoxGeometry(6.2, 1.1, 1.4), wallMat);
-      archTop.position.set(0, 4.6, -10.3);
-      scene.add(archL, archR, archTop);
-    } else if (theme.landmarkStyle === "fortress" || theme.landmarkStyle === "hwaseong") {
-      for (let bx = -18; bx <= 18; bx += 4) {
-        const merlon = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.8, 0.9), wallMat);
-        merlon.position.set(bx, 2.8, -12);
-        scene.add(merlon);
-      }
-    } else if (theme.landmarkStyle === "tramway") {
+    // Site-specific 3D Environmental Architecture & Landmarks (tramcar, pavilions, towers, etc.)
+    layout.envProps.forEach((spec) => {
+      const prop = buildSiteEnvProp(spec, wallMat, roofMat, pillarMat);
+      scene.add(prop);
+    });
+
+    // Tramway rails across full 92m main road on case-08
+    if (theme.landmarkStyle === "tramway") {
       const railMat = new THREE.MeshStandardMaterial({
         color: 0x334155,
         metalness: 0.78,
         roughness: 0.3,
       });
-      [-0.75, 0.75].forEach((rz) => {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(44, 0.09, 0.14), railMat);
+      [-0.85, 0.85].forEach((rz) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(90, 0.09, 0.16), railMat);
         rail.position.set(0, 0.08, rz);
         scene.add(rail);
       });
-      [-16, -6, 6, 16].forEach((px) => {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 5.2, 8), railMat);
-        pole.position.set(px, 2.6, -2.5);
-        scene.add(pole);
-      });
-    } else if (theme.landmarkStyle === "memorial") {
-      const torchMat = new THREE.MeshStandardMaterial({
-        color: 0xf97316,
-        emissive: 0xef4444,
-        emissiveIntensity: 1.7,
-      });
-      [-9, 9].forEach((px) => {
-        const mon = new THREE.Mesh(new THREE.BoxGeometry(1.1, 3.6, 1.1), pillarMat);
-        mon.position.set(px, 1.8, -9.8);
-        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.75, 8), torchMat);
-        flame.position.set(px, 4.0, -9.8);
-        scene.add(mon, flame);
-      });
     }
 
-    // 3D Energy Barriers (Zone 1->2 & Zone 2->3)
+    // 3D Energy Barriers (Zone 1->2 & Zone 2->3) across 48m depth
     function createBarrierMesh(bx: number) {
       const grp = new THREE.Group();
       grp.position.set(bx, 0, 0);
       const panel = new THREE.Mesh(
-        new THREE.PlaneGeometry(22.4, 4.2),
+        new THREE.PlaneGeometry(46.4, 4.6),
         new THREE.MeshBasicMaterial({
           color: 0xdc2626,
           transparent: true,
-          opacity: 0.34,
+          opacity: 0.32,
           side: THREE.DoubleSide,
         })
       );
       panel.rotation.y = Math.PI / 2;
-      panel.position.y = 2.1;
+      panel.position.y = 2.3;
       const frame = new THREE.Mesh(
-        new THREE.BoxGeometry(0.18, 4.2, 22.4),
+        new THREE.BoxGeometry(0.22, 4.6, 46.4),
         new THREE.MeshBasicMaterial({
           color: 0x9b2c2c,
           wireframe: true,
         })
       );
-      frame.position.y = 2.1;
+      frame.position.y = 2.3;
       grp.add(panel, frame);
       scene.add(grp);
       return grp;
@@ -1053,9 +1006,9 @@ export function ExpeditionField3D({
     const barrier1Mesh = createBarrierMesh(BARRIER1_X);
     const barrier2Mesh = createBarrierMesh(BARRIER2_X);
 
-    // Uncanny / Eerie Multi-Part 3D Anomaly Entity (center Zone 2)
+    // Central Uncanny / Eerie Multi-Part 3D Boss Anomaly
     const vortexDecal = new THREE.Mesh(
-      new THREE.PlaneGeometry(8.2, 8.2),
+      new THREE.PlaneGeometry(10.5, 10.5),
       new THREE.MeshBasicMaterial({
         map: vortexTex,
         transparent: true,
@@ -1063,11 +1016,11 @@ export function ExpeditionField3D({
       })
     );
     vortexDecal.rotation.x = -Math.PI / 2;
-    vortexDecal.position.set(0, 0.045, 0);
+    vortexDecal.position.set(layout.bossPos.x, 0.045, layout.bossPos.z);
     scene.add(vortexDecal);
 
     const bossGroup = new THREE.Group();
-    bossGroup.position.set(0, 2.4, 0);
+    bossGroup.position.set(layout.bossPos.x, 2.8, layout.bossPos.z);
 
     const bossCoreMat = new THREE.MeshStandardMaterial({
       color: 0x1c1917,
@@ -1077,25 +1030,24 @@ export function ExpeditionField3D({
       metalness: 0.35,
     });
     const bossCore = new THREE.Mesh(
-      new THREE.TorusKnotGeometry(0.56, 0.16, 60, 10, 2, 3),
+      new THREE.TorusKnotGeometry(0.68, 0.2, 60, 10, 2, 3),
       bossCoreMat
     );
 
-    // Billboarded Eerie Entity Veil Portrait + Rotating 3-Eye Spectral Halo
     const bossBillboardGroup = new THREE.Group();
     const portraitMat = new THREE.MeshStandardMaterial({
       map: entityPortraitTex,
       alphaMap: eerieTex.veilAlphaMap,
       emissiveMap: entityPortraitTex,
       emissive: 0xffffff,
-      emissiveIntensity: 0.42,
+      emissiveIntensity: 0.45,
       transparent: true,
       side: THREE.DoubleSide,
       depthWrite: false,
       roughness: 0.5,
     });
     const bossPortraitPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.6, 2.6),
+      new THREE.PlaneGeometry(3.2, 3.2),
       portraitMat
     );
     const sigilMat = new THREE.MeshBasicMaterial({
@@ -1105,14 +1057,14 @@ export function ExpeditionField3D({
       side: THREE.DoubleSide,
     });
     const bossSigilPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.8, 3.8),
+      new THREE.PlaneGeometry(4.6, 4.6),
       sigilMat
     );
-    bossSigilPlane.position.z = -0.14;
+    bossSigilPlane.position.z = -0.15;
     bossBillboardGroup.add(bossSigilPlane, bossPortraitPlane);
 
     const ring1 = new THREE.Mesh(
-      new THREE.TorusGeometry(1.78, 0.06, 12, 36),
+      new THREE.TorusGeometry(2.15, 0.075, 12, 36),
       new THREE.MeshStandardMaterial({
         color: 0xfbbf24,
         emissive: 0xf59e0b,
@@ -1120,7 +1072,7 @@ export function ExpeditionField3D({
       })
     );
     const ring2 = new THREE.Mesh(
-      new THREE.TorusGeometry(2.3, 0.055, 12, 36),
+      new THREE.TorusGeometry(2.75, 0.065, 12, 36),
       new THREE.MeshStandardMaterial({
         color: 0xef4444,
         emissive: 0xdc2626,
@@ -1128,7 +1080,6 @@ export function ExpeditionField3D({
       })
     );
 
-    // 8 Writhing Procedural Dark-Ink Tentacles
     const tentacleMat = new THREE.MeshStandardMaterial({
       color: 0x111827,
       emissive: 0x7f1d1d,
@@ -1146,28 +1097,27 @@ export function ExpeditionField3D({
       segments: THREE.Group[];
       baseAngle: number;
     }> = [];
-    const SEG_COUNT = 5;
     for (let t = 0; t < 8; t++) {
       const baseAngle = (Math.PI * 2 * t) / 8;
       const pivot = new THREE.Group();
       pivot.rotation.y = baseAngle;
       const segments: THREE.Group[] = [];
       let parentNode: THREE.Object3D = pivot;
-      for (let s = 0; s < SEG_COUNT; s++) {
+      for (let s = 0; s < 5; s++) {
         const segPivot = new THREE.Group();
-        segPivot.position.set(s === 0 ? 0.55 : 0.46, 0, 0);
-        const rTop = 0.14 - s * 0.022;
-        const rBot = 0.16 - s * 0.022;
+        segPivot.position.set(s === 0 ? 0.65 : 0.56, 0, 0);
+        const rTop = 0.16 - s * 0.025;
+        const rBot = 0.19 - s * 0.025;
         const limb = new THREE.Mesh(
-          new THREE.CylinderGeometry(rTop, rBot, 0.5, 8),
+          new THREE.CylinderGeometry(rTop, rBot, 0.6, 8),
           tentacleMat
         );
         limb.rotation.z = Math.PI / 2;
-        limb.position.x = 0.23;
+        limb.position.x = 0.28;
         segPivot.add(limb);
-        if (s === SEG_COUNT - 1) {
-          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), tentacleTipMat);
-          tip.position.x = 0.5;
+        if (s === 4) {
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), tentacleTipMat);
+          tip.position.x = 0.6;
           segPivot.add(tip);
         }
         parentNode.add(segPivot);
@@ -1178,7 +1128,6 @@ export function ExpeditionField3D({
       tentacles.push({ pivot, segments, baseAngle });
     }
 
-    // Floating Jagged Seal Shards & Orbiting Glowing Spectral Eyes
     const shardMat = new THREE.MeshStandardMaterial({
       color: 0x451a03,
       emissive: 0xb91c1c,
@@ -1187,7 +1136,7 @@ export function ExpeditionField3D({
     });
     const bossShards: THREE.Mesh[] = [];
     for (let i = 0; i < 8; i++) {
-      const sh = new THREE.Mesh(new THREE.TetrahedronGeometry(0.24, 0), shardMat);
+      const sh = new THREE.Mesh(new THREE.TetrahedronGeometry(0.28, 0), shardMat);
       bossGroup.add(sh);
       bossShards.push(sh);
     }
@@ -1199,7 +1148,7 @@ export function ExpeditionField3D({
     });
     const bossEyeOrbs: THREE.Mesh[] = [];
     for (let i = 0; i < 4; i++) {
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), eyeOrbMat);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), eyeOrbMat);
       bossGroup.add(orb);
       bossEyeOrbs.push(orb);
     }
@@ -1207,24 +1156,41 @@ export function ExpeditionField3D({
     bossGroup.add(bossCore, bossBillboardGroup, ring1, ring2);
     scene.add(bossGroup);
 
-    // Player 3D Character (요원 준선)
-    const heroRig = buildHumanoidMesh(0x1e3a5f, 0x9b2c2c, true);
-    heroRig.group.position.set(-19, 0, 0);
+    // Articulated Player 3D Character + Followers
+    const heroRig = buildArticulatedCharacter({
+      coatColor: 0x1e3a5f,
+      accentColor: 0x9b2c2c,
+      hairColor: 0x1c1917,
+      role: "hero",
+      hasCap: true,
+    });
+    heroRig.group.position.set(layout.spawn.x, 0, layout.spawn.z);
     scene.add(heroRig.group);
 
-    // Orbiting Fixed Concept Orbs around Hero
     const heroOrbs: THREE.Mesh[] = [
       new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.2, 0),
-        new THREE.MeshBasicMaterial({ color: 0x2563eb })
+        new THREE.OctahedronGeometry(0.22, 0),
+        new THREE.MeshStandardMaterial({
+          color: 0x3b82f6,
+          emissive: 0x2563eb,
+          emissiveIntensity: 1.4,
+        })
       ),
       new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.2, 0),
-        new THREE.MeshBasicMaterial({ color: 0xd97706 })
+        new THREE.OctahedronGeometry(0.22, 0),
+        new THREE.MeshStandardMaterial({
+          color: 0xf59e0b,
+          emissive: 0xd97706,
+          emissiveIntensity: 1.4,
+        })
       ),
       new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.2, 0),
-        new THREE.MeshBasicMaterial({ color: 0x10b981 })
+        new THREE.OctahedronGeometry(0.22, 0),
+        new THREE.MeshStandardMaterial({
+          color: 0x10b981,
+          emissive: 0x059669,
+          emissiveIntensity: 1.4,
+        })
       ),
     ];
     heroOrbs.forEach((orb) => {
@@ -1232,148 +1198,100 @@ export function ExpeditionField3D({
       scene.add(orb);
     });
 
-    // 2 Rescued Follower NPC Rigs
-    const follower1 = buildHumanoidMesh(0x1f513f, 0xfef3c7, false);
-    const follower2 = buildHumanoidMesh(0x0f766e, 0xfde68a, false);
+    const follower1 = buildArticulatedCharacter({
+      coatColor: 0x1f513f,
+      accentColor: 0xfef3c7,
+      role: "follower",
+    });
+    const follower2 = buildArticulatedCharacter({
+      coatColor: 0x0f766e,
+      accentColor: 0xfde68a,
+      role: "follower",
+    });
     follower1.group.visible = false;
     follower2.group.visible = false;
     scene.add(follower1.group, follower2.group);
 
-    // Interactive 3D Node Meshes + Click Hitboxes
-    const nodeGroups = new Map<
-      NodeKind,
-      {
-        group: THREE.Group;
-        accentMesh: THREE.Mesh;
-        cageMesh?: THREE.Mesh;
-      }
-    >();
+    // Diverse Interactive 3D Node Models (16 nodes: zero white cylinders!)
+    const nodeBuiltMap = new Map<NodeKind, BuiltNode3D>();
     const clickableMeshes: THREE.Mesh[] = [];
+    const shortLabels: Record<NodeKind, string> = {
+      seniorBoard: "선배 일지 게시판",
+      entryAltar: "구역 진입 제단",
+      gateQuiz1: "석등 관문 1",
+      gateQuiz2: "석등 관문 2",
+      clue1: "사료 돋보기 #1",
+      itemPedestal: "유물 전시함",
+      entityQuiz1: "아종 개체 1",
+      entityQuiz2: "아종 개체 2",
+      clue2: "사료 돋보기 #2",
+      clue3: "사료 돋보기 #3",
+      drillConsole: "격리 콘솔",
+      rescue1: "실종자 구출 1",
+      rescue2: "실종자 구출 2",
+      clue4: "사료 돋보기 #4",
+      portalA: "석조 포털 A",
+      portalB: "석조 포털 B",
+    };
 
-    (Object.keys(NODE_COORDS) as NodeKind[]).forEach((nodeId) => {
-      const pos = NODE_COORDS[nodeId];
-      const grp = new THREE.Group();
-      grp.position.set(pos.x, 0, pos.z);
-
-      let accentMesh: THREE.Mesh;
-      let cageMesh: THREE.Mesh | undefined;
-
-      if (nodeId === "portalA" || nodeId === "portalB") {
-        const torus = new THREE.Mesh(
-          new THREE.TorusGeometry(1.3, 0.18, 14, 32),
-          new THREE.MeshStandardMaterial({
-            color: 0x1e3a5f,
-            emissive: 0x3b82f6,
-            emissiveIntensity: 0.6,
-          })
-        );
-        torus.position.y = 1.6;
-        torus.rotation.y = Math.PI / 2;
-        const inner = new THREE.Mesh(
-          new THREE.CircleGeometry(1.12, 24),
-          new THREE.MeshBasicMaterial({
-            color: 0x38bdf8,
-            transparent: true,
-            opacity: 0.38,
-            side: THREE.DoubleSide,
-          })
-        );
-        inner.position.y = 1.6;
-        inner.rotation.y = Math.PI / 2;
-        grp.add(torus, inner);
-        accentMesh = torus;
-      } else if (nodeId === "rescue1" || nodeId === "rescue2") {
-        const npc = buildHumanoidMesh(0x334155, 0xfef08a, false);
-        grp.add(npc.group);
-        cageMesh = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.15, 1.15, 2.5, 16, 1, true),
-          new THREE.MeshBasicMaterial({
-            color: 0x0ea5e9,
-            transparent: true,
-            opacity: 0.38,
-            wireframe: true,
-          })
-        );
-        cageMesh.position.y = 1.25;
-        grp.add(cageMesh);
-        accentMesh = cageMesh;
-      } else {
-        const base = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.68, 0.85, 1.1, 10),
-          new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.8 })
-        );
-        base.position.y = 0.55;
-        base.castShadow = true;
-        const gem = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.45, 0),
-          new THREE.MeshStandardMaterial({
-            color:
-              nodeId === "entityQuiz1" || nodeId === "entityQuiz2"
-                ? 0x9b2c2c
-                : 0x1e3a5f,
-            emissive:
-              nodeId === "entityQuiz1" || nodeId === "entityQuiz2"
-                ? 0xdc2626
-                : 0x2563eb,
-            emissiveIntensity: 0.45,
-          })
-        );
-        gem.position.y = 1.8;
-        grp.add(base, gem);
-        accentMesh = gem;
-      }
-
-      // Invisible clickable cylinder hitbox (opacity 0 so Raycaster hits it cleanly)
-      const hitMesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.45, 1.45, 3.2, 8),
-        new THREE.MeshBasicMaterial({
-          transparent: true,
-          opacity: 0,
-          depthWrite: false,
-        })
-      );
-      hitMesh.position.y = 1.5;
-      hitMesh.userData = { nodeId };
-      grp.add(hitMesh);
-      clickableMeshes.push(hitMesh);
-
-      scene.add(grp);
-      nodeGroups.set(nodeId, { group: grp, accentMesh, cageMesh });
+    (Object.keys(layout.nodes) as NodeKind[]).forEach((nodeId) => {
+      const pos = layout.nodes[nodeId];
+      const built = buildInteractiveNode3D(nodeId, shortLabels[nodeId]);
+      built.group.position.set(pos.x, 0, pos.z);
+      scene.add(built.group);
+      nodeBuiltMap.set(nodeId, built);
+      clickableMeshes.push(built.hitMesh);
     });
 
-    // Objective Vertical Amber Light Beacon
+    // Objective Vertical Beacon + 5 Floor Wayfinder Arrows guiding toward next goal
     const beaconMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.72, 7.5, 14, 1, true),
+      new THREE.CylinderGeometry(0.22, 0.85, 9.5, 14, 1, true),
       new THREE.MeshBasicMaterial({
         color: 0xf59e0b,
         transparent: true,
-        opacity: 0.35,
+        opacity: 0.36,
         side: THREE.DoubleSide,
       })
     );
-    beaconMesh.position.y = 3.8;
+    beaconMesh.position.y = 4.8;
     scene.add(beaconMesh);
 
-    // Ambient 3D floating particles
-    const ambientCount = 72;
+    const floorArrows: THREE.Mesh[] = [];
+    const arrowGeo = new THREE.ConeGeometry(0.28, 0.65, 3);
+    arrowGeo.rotateX(Math.PI / 2);
+    const arrowMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 1.5,
+      transparent: true,
+      opacity: 0.85,
+    });
+    for (let i = 0; i < 5; i++) {
+      const am = new THREE.Mesh(arrowGeo, arrowMat);
+      am.position.y = 0.09;
+      am.visible = false;
+      scene.add(am);
+      floorArrows.push(am);
+    }
+
+    // Ambient Floating Particles across enlarged 96m x 48m courtyard
+    const ambientCount = 110;
     const ambientPos = new Float32Array(ambientCount * 3);
     for (let i = 0; i < ambientCount; i++) {
-      ambientPos[i * 3] = (i * 7.3) % 48 - 24;
-      ambientPos[i * 3 + 1] = 0.5 + ((i * 2.9) % 5.5);
-      ambientPos[i * 3 + 2] = ((i * 5.1) % 24) - 12;
+      ambientPos[i * 3] = ((i * 11.7) % 94) - 47;
+      ambientPos[i * 3 + 1] = 0.6 + ((i * 2.9) % 7.5);
+      ambientPos[i * 3 + 2] = ((i * 7.3) % 46) - 23;
     }
     const ambientGeo = new THREE.BufferGeometry();
     ambientGeo.setAttribute("position", new THREE.BufferAttribute(ambientPos, 3));
     const ambientMat = new THREE.PointsMaterial({
       color: 0xffffff,
-      size: 0.2,
+      size: 0.24,
       transparent: true,
-      opacity: 0.75,
+      opacity: 0.72,
     });
-    const ambientPoints = new THREE.Points(ambientGeo, ambientMat);
-    scene.add(ambientPoints);
+    scene.add(new THREE.Points(ambientGeo, ambientMat));
 
-    // Transient 3D FX Pools (bursts, laser beams, ground click rings)
     const activeBursts: Array<{
       mesh: THREE.Mesh;
       vx: number;
@@ -1396,7 +1314,6 @@ export function ExpeditionField3D({
       life: number;
     }> = [];
 
-    // ResizeObserver for crisp responsive sizing (Renderer + Bloom Composer)
     function syncSize() {
       if (!container) return;
       const w = Math.max(260, container.clientWidth);
@@ -1418,7 +1335,6 @@ export function ExpeditionField3D({
     const ro = new ResizeObserver(syncSize);
     ro.observe(container);
 
-    // Pointer Drag Orbit + Raycast Click Handler
     const dragState = {
       down: false,
       startX: 0,
@@ -1473,7 +1389,7 @@ export function ExpeditionField3D({
           const spec = latestRef.current.worldNodes.find((n) => n.id === hitId);
           if (spec && spec.unlocked) {
             const p = playerStateRef.current;
-            if (Math.hypot(spec.x - p.x, spec.z - p.z) < 4.5) {
+            if (Math.hypot(spec.x - p.x, spec.z - p.z) < 5.2) {
               openNodeModal(spec.id);
             } else {
               walkTargetRef.current = {
@@ -1510,7 +1426,6 @@ export function ExpeditionField3D({
       const tSec = now / 1000;
       const st = latestRef.current;
 
-      // Barrier unlock checks
       if (st.barrier1Open && !prevBarriersRef.current.b1) {
         prevBarriersRef.current.b1 = true;
         playSocialSfx("barrier", st.sfxEnabled);
@@ -1519,10 +1434,10 @@ export function ExpeditionField3D({
         fxQueueRef.current.push({
           kind: "burst",
           x: BARRIER1_X,
-          y: 2,
+          y: 2.2,
           z: 0,
           color: 0xf59e0b,
-          count: 26,
+          count: 28,
         });
       }
       if (st.barrier2Open && !prevBarriersRef.current.b2) {
@@ -1533,21 +1448,24 @@ export function ExpeditionField3D({
         fxQueueRef.current.push({
           kind: "burst",
           x: BARRIER2_X,
-          y: 2,
+          y: 2.2,
           z: 0,
           color: 0x10b981,
-          count: 30,
+          count: 32,
         });
       }
 
       barrier1Mesh.visible = !st.barrier1Open;
       barrier2Mesh.visible = !st.barrier2Open;
 
-      // Movement & Turning Physics
       const p = playerStateRef.current;
       let moveFwd = 0;
       let moveStrafe = 0;
       let turnDelta = 0;
+      const isSprint =
+        sprintToggleRef.current ||
+        keysRef.current.has("ShiftLeft") ||
+        keysRef.current.has("ShiftRight");
 
       if (!st.activeModal) {
         const keys = keysRef.current;
@@ -1563,7 +1481,7 @@ export function ExpeditionField3D({
       }
 
       if (turnDelta !== 0) {
-        p.yaw += turnDelta * 2.1 * dt;
+        p.yaw += turnDelta * 2.15 * dt;
       }
 
       let vx = 0;
@@ -1579,7 +1497,7 @@ export function ExpeditionField3D({
         const dx = walkTargetRef.current.x - p.x;
         const dz = walkTargetRef.current.z - p.z;
         const d = Math.hypot(dx, dz);
-        if (d > 0.75) {
+        if (d > 0.85) {
           vx = dx / d;
           vz = dz / d;
           p.yaw = Math.atan2(vz, vx);
@@ -1594,8 +1512,9 @@ export function ExpeditionField3D({
       }
 
       const vMag = Math.hypot(vx, vz);
+      p.sprinting = isSprint;
       if (vMag > 0.05) {
-        const speed = 8.4;
+        const speed = isSprint ? 14.8 : 9.4;
         let nx = Math.max(WORLD_MIN_X, Math.min(WORLD_MAX_X, p.x + (vx / vMag) * speed * dt));
         const nz = Math.max(WORLD_MIN_Z, Math.min(WORLD_MAX_Z, p.z + (vz / vMag) * speed * dt));
 
@@ -1613,31 +1532,45 @@ export function ExpeditionField3D({
         p.moving = true;
 
         trailRef.current.unshift({ x: p.x, z: p.z });
-        if (trailRef.current.length > 48) trailRef.current.pop();
+        if (trailRef.current.length > 56) trailRef.current.pop();
 
         p.stepTimer += dt;
-        if (p.stepTimer >= 0.26) {
+        const stepInterval = isSprint ? 0.18 : 0.25;
+        if (p.stepTimer >= stepInterval) {
           p.stepTimer = 0;
           playSocialSfx("step", st.sfxEnabled);
+        }
+        p.dustTimer += dt;
+        if (p.dustTimer >= (isSprint ? 0.11 : 0.2)) {
+          p.dustTimer = 0;
+          fxQueueRef.current.push({ kind: "dust", x: p.x, z: p.z });
         }
       } else {
         p.moving = false;
       }
 
-      // Sync Player Mesh + Stride + Orbiting Item Orbs
+      // Articulated Hero Motion
       heroRig.group.position.set(p.x, 0, p.z);
       heroRig.group.rotation.y = Math.PI / 2 - p.yaw;
-      const swing = p.moving ? Math.sin(tSec * 12) * 0.48 : 0;
-      heroRig.leftLeg.rotation.x = swing;
-      heroRig.rightLeg.rotation.x = -swing;
-      heroRig.leftArm.rotation.x = -swing * 0.7;
-      heroRig.rightArm.rotation.x = swing * 0.7;
+
+      const heroAction = heroActionRef.current;
+      const actionActive = heroAction.kind !== "none" && now < heroAction.until;
+      const heroAnim: CharacterAnimState =
+        actionActive && heroAction.kind !== "none"
+          ? heroAction.kind
+          : p.moving
+            ? isSprint
+              ? "sprint"
+              : "walk"
+            : "idle";
+      animateArticulatedCharacter(heroRig, heroAnim, tSec);
 
       const isFirst = cameraViewRef.current === "first";
       heroRig.group.visible = !isFirst;
       fpCompassGroup.visible = isFirst;
       if (isFirst) {
-        fpCompassGroup.position.y = -0.26 + (p.moving ? Math.sin(tSec * 12) * 0.015 : 0);
+        fpCompassGroup.position.y =
+          -0.26 + (p.moving ? Math.sin(tSec * (isSprint ? 16 : 11)) * 0.018 : 0);
       }
 
       heroOrbs.forEach((orb, idx) => {
@@ -1645,15 +1578,15 @@ export function ExpeditionField3D({
         if (orb.visible) {
           const ang = tSec * 2.2 + (idx * Math.PI * 2) / Math.max(1, st.ownedItemsCount);
           orb.position.set(
-            p.x + Math.cos(ang) * 1.1,
-            1.65 + Math.sin(tSec * 3 + idx) * 0.14,
-            p.z + Math.sin(ang) * 1.1
+            p.x + Math.cos(ang) * 1.25,
+            1.75 + Math.sin(tSec * 3 + idx) * 0.16,
+            p.z + Math.sin(ang) * 1.25
           );
           orb.rotation.y += dt * 2.5;
         }
       });
 
-      // Followers (Rescued NPCs)
+      // Articulated Rescued Follower NPCs
       const r1Ok = st.answers[st.rescueQ1.id] === st.rescueQ1.correctIndex;
       const r2Ok = st.answers[st.rescueQ2.id] === st.rescueQ2.correctIndex;
       [
@@ -1663,23 +1596,26 @@ export function ExpeditionField3D({
         rig.group.visible = ok;
         if (ok) {
           const tPt = trailRef.current[offset] ?? {
-            x: p.x - offset * 0.12,
+            x: p.x - offset * 0.14,
             z: p.z,
           };
           const fDx = tPt.x - rig.group.position.x;
           const fDz = tPt.z - rig.group.position.z;
           rig.group.position.x += fDx * Math.min(1, dt * 8);
           rig.group.position.z += fDz * Math.min(1, dt * 8);
-          if (Math.hypot(fDx, fDz) > 0.05) {
+          const fMoving = Math.hypot(fDx, fDz) > 0.08;
+          if (fMoving) {
             rig.group.rotation.y = Math.atan2(fDx, fDz);
           }
-          const fSwing = p.moving ? Math.sin(tSec * 12 + offset) * 0.4 : 0;
-          rig.leftLeg.rotation.x = fSwing;
-          rig.rightLeg.rotation.x = -fSwing;
+          animateArticulatedCharacter(
+            rig,
+            fMoving ? (isSprint ? "sprint" : "walk") : "idle",
+            tSec + offset * 0.1
+          );
         }
       });
 
-      // Animate Uncanny Boss Vortex + Writhing Tentacles + Objective Beacon + Nodes
+      // Animate Central Uncanny Boss Vortex + 8 Writhing Tentacles
       bossCore.rotation.y += dt * (st.barrier2Open ? 0.45 : 2.1);
       bossCore.rotation.x += dt * 0.9;
       bossSigilPlane.rotation.z -= dt * (st.barrier2Open ? 0.25 : 0.95);
@@ -1693,7 +1629,7 @@ export function ExpeditionField3D({
       ring2.rotation.y -= dt * 1.7;
       vortexDecal.rotation.z += dt * (st.barrier2Open ? 0.15 : 0.65);
 
-      bossGroup.position.y = 2.4 + Math.sin(tSec * 2.2) * 0.18;
+      bossGroup.position.y = 2.8 + Math.sin(tSec * 2.2) * 0.2;
       bossGroup.scale.setScalar(
         st.barrier2Open ? 0.48 : 1 + Math.sin(tSec * 3.1) * 0.06
       );
@@ -1702,7 +1638,7 @@ export function ExpeditionField3D({
       bossLight.color.setHex(st.barrier2Open ? 0x10b981 : 0xdc2626);
       bossLight.intensity = st.barrier2Open
         ? 1.1
-        : 2.1 + Math.sin(tSec * 11) * 0.45 + Math.sin(tSec * 23) * 0.22;
+        : 2.3 + Math.sin(tSec * 11) * 0.45 + Math.sin(tSec * 23) * 0.22;
 
       const tentacleSpread = st.barrier2Open ? 0.25 : 1;
       tentacles.forEach(({ pivot, segments, baseAngle }, ti) => {
@@ -1718,10 +1654,10 @@ export function ExpeditionField3D({
 
       bossShards.forEach((sh, i) => {
         const ang = tSec * (1.1 + (i % 3) * 0.25) + (i * Math.PI * 2) / bossShards.length;
-        const rad = 2.0 + (i % 2) * 0.45;
+        const rad = 2.35 + (i % 2) * 0.5;
         sh.position.set(
           Math.cos(ang) * rad,
-          Math.sin(tSec * 2.4 + i) * 0.75,
+          Math.sin(tSec * 2.4 + i) * 0.85,
           Math.sin(ang) * rad
         );
         sh.rotation.x += dt * 1.8;
@@ -1731,51 +1667,110 @@ export function ExpeditionField3D({
       bossEyeOrbs.forEach((orb, i) => {
         const ang = -tSec * 1.9 + (i * Math.PI) / 2;
         orb.position.set(
-          Math.cos(ang) * 1.55,
-          0.55 + Math.sin(tSec * 3.5 + i * 1.3) * 0.42,
-          Math.sin(ang) * 1.55
+          Math.cos(ang) * 1.85,
+          0.65 + Math.sin(tSec * 3.5 + i * 1.3) * 0.45,
+          Math.sin(ang) * 1.85
         );
         orb.visible = !st.barrier2Open;
       });
 
+      // Animate all 16 Diverse Interactive 3D Nodes
       let activeObjectiveNode: WorldNodeSpec | null = null;
       st.worldNodes.forEach((spec) => {
         if (spec.isObjective && spec.unlocked) activeObjectiveNode = spec;
-        const entry = nodeGroups.get(spec.id);
-        if (!entry) return;
-        entry.group.visible =
+        const built = nodeBuiltMap.get(spec.id);
+        if (!built) return;
+        built.group.visible =
           spec.id === "rescue1" || spec.id === "rescue2"
             ? st.answers[spec.id === "rescue1" ? st.rescueQ1.id : st.rescueQ2.id] ===
               undefined
             : true;
-        if (entry.cageMesh) {
-          entry.cageMesh.rotation.y += dt * 1.2;
-        } else if (spec.id === "portalA" || spec.id === "portalB") {
-          entry.accentMesh.rotation.z += dt * 2.4;
-        } else {
-          entry.accentMesh.rotation.y += dt * 1.8;
-          entry.accentMesh.position.y = 1.8 + Math.sin(tSec * 3 + spec.x) * 0.14;
-          const gemMat = entry.accentMesh.material as THREE.MeshStandardMaterial;
+
+        if (built.cageMesh) {
+          built.cageMesh.rotation.y += dt * 1.1;
+        }
+        if (built.npcRig) {
+          animateArticulatedCharacter(
+            built.npcRig,
+            spec.id === "seniorBoard" ? "guide" : "help",
+            tSec + spec.x * 0.1
+          );
+        }
+        if (built.minionTentacles) {
+          built.minionTentacles.forEach(({ pivot, segments, baseAngle }, ti) => {
+            const spread = spec.completed ? 0.25 : 1;
+            pivot.rotation.y = baseAngle + Math.sin(tSec * 1.8 + ti) * 0.2 * spread;
+            segments.forEach((seg, si) => {
+              seg.rotation.z =
+                Math.sin(tSec * 4.0 + ti + si * 0.7) * 0.32 * spread;
+            });
+          });
+        }
+        built.spinnerMeshes.forEach((m, idx) => {
+          m.rotation.y += dt * (1.4 + idx * 0.35);
+          if (spec.id === "portalA" || spec.id === "portalB") {
+            m.rotation.z += dt * 1.6;
+          }
+        });
+        if (built.ringMesh) {
+          const mat = built.ringMesh.material as THREE.MeshBasicMaterial;
           if (spec.completed) {
-            gemMat.color.setHex(0x10b981);
-            gemMat.emissive.setHex(0x059669);
+            mat.color.setHex(0x10b981);
+            mat.opacity = 0.65;
+          } else if (spec.isObjective && spec.unlocked) {
+            mat.color.setHex(0xf59e0b);
+            mat.opacity = 0.55 + Math.sin(tSec * 5) * 0.3;
           } else if (!spec.unlocked) {
-            gemMat.color.setHex(0x78716c);
-            gemMat.emissiveIntensity = 0.05;
+            mat.color.setHex(0x78716c);
+            mat.opacity = 0.22;
+          } else {
+            mat.color.setHex(spec.id.startsWith("clue") ? 0x14b8a6 : 0x38bdf8);
+            mat.opacity = 0.5;
+          }
+        }
+        if (spec.id.startsWith("clue") && built.accentMesh instanceof THREE.Mesh) {
+          const mMat = built.accentMesh.material as THREE.MeshStandardMaterial;
+          if (spec.completed) {
+            mMat.color.setHex(0x10b981);
+            mMat.emissive.setHex(0x059669);
           }
         }
       });
 
+      // Objective Vertical Beacon & 3D Floor Wayfinder Chevrons
       if (activeObjectiveNode) {
         const obj = activeObjectiveNode as WorldNodeSpec;
         beaconMesh.visible = true;
-        beaconMesh.position.set(obj.x, 3.8, obj.z);
+        beaconMesh.position.set(obj.x, 4.8, obj.z);
         beaconMesh.rotation.y += dt * 1.4;
+
+        const dx = obj.x - p.x;
+        const dz = obj.z - p.z;
+        const dist = Math.hypot(dx, dz);
+        const dirAng = Math.atan2(dx, dz);
+        floorArrows.forEach((am, idx) => {
+          const frac = (idx + 1) / (floorArrows.length + 1);
+          const stepDist = Math.min(dist - 1.2, 2.2 + idx * 2.4 + ((tSec * 2.5) % 1.4));
+          if (dist > 3.5 && stepDist < dist - 0.8) {
+            am.visible = true;
+            am.position.set(
+              p.x + (dx / dist) * (frac * Math.min(dist, 14)),
+              0.12 + Math.sin(tSec * 6 - idx) * 0.04,
+              p.z + (dz / dist) * (frac * Math.min(dist, 14))
+            );
+            am.rotation.y = dirAng;
+          } else {
+            am.visible = false;
+          }
+        });
       } else {
         beaconMesh.visible = false;
+        floorArrows.forEach((am) => {
+          am.visible = false;
+        });
       }
 
-      // Consume queued FX bursts / beams / rings
+      // Consume queued FX (bursts, laser beams, ground rings, footstep dust)
       while (fxQueueRef.current.length > 0) {
         const ev = fxQueueRef.current.shift();
         if (!ev) break;
@@ -1784,7 +1779,7 @@ export function ExpeditionField3D({
             const ang = (Math.PI * 2 * i) / ev.count;
             const spd = 2.8 + (i % 5) * 0.9;
             const pm = new THREE.Mesh(
-              new THREE.SphereGeometry(0.14, 6, 6),
+              new THREE.SphereGeometry(0.15, 6, 6),
               new THREE.MeshBasicMaterial({ color: ev.color, transparent: true })
             );
             pm.position.set(ev.x, ev.y, ev.z);
@@ -1792,18 +1787,37 @@ export function ExpeditionField3D({
             activeBursts.push({
               mesh: pm,
               vx: Math.cos(ang) * spd,
-              vy: 2.2 + (i % 4) * 0.7,
+              vy: 2.3 + (i % 4) * 0.7,
               vz: Math.sin(ang) * spd,
               life: 0,
               maxLife: 0.85,
             });
           }
+        } else if (ev.kind === "dust") {
+          const dm = new THREE.Mesh(
+            new THREE.SphereGeometry(0.18, 6, 6),
+            new THREE.MeshBasicMaterial({
+              color: 0xe7e5e4,
+              transparent: true,
+              opacity: 0.6,
+            })
+          );
+          dm.position.set(ev.x, 0.14, ev.z);
+          scene.add(dm);
+          activeBursts.push({
+            mesh: dm,
+            vx: (Math.random() - 0.5) * 0.9,
+            vy: 0.85,
+            vz: (Math.random() - 0.5) * 0.9,
+            life: 0,
+            maxLife: 0.42,
+          });
         } else if (ev.kind === "beam") {
           const bm = new THREE.Mesh(
-            new THREE.SphereGeometry(0.32, 10, 10),
+            new THREE.SphereGeometry(0.36, 10, 10),
             new THREE.MeshBasicMaterial({ color: ev.color })
           );
-          bm.position.set(ev.sx, 1.4, ev.sz);
+          bm.position.set(ev.sx, 1.5, ev.sz);
           scene.add(bm);
           activeBeams.push({
             mesh: bm,
@@ -1816,7 +1830,7 @@ export function ExpeditionField3D({
           });
         } else if (ev.kind === "ring") {
           const rm = new THREE.Mesh(
-            new THREE.RingGeometry(0.2, 0.38, 24),
+            new THREE.RingGeometry(0.24, 0.44, 24),
             new THREE.MeshBasicMaterial({
               color: ev.color,
               transparent: true,
@@ -1830,14 +1844,13 @@ export function ExpeditionField3D({
         }
       }
 
-      // Step 3D Bursts
       for (let i = activeBursts.length - 1; i >= 0; i--) {
         const b = activeBursts[i];
         b.life += dt;
         b.mesh.position.x += b.vx * dt;
         b.mesh.position.y += b.vy * dt;
         b.mesh.position.z += b.vz * dt;
-        b.vy -= 5.2 * dt;
+        b.vy -= 4.8 * dt;
         (b.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(
           0,
           1 - b.life / b.maxLife
@@ -1849,13 +1862,12 @@ export function ExpeditionField3D({
         }
       }
 
-      // Step 3D Beams
       for (let i = activeBeams.length - 1; i >= 0; i--) {
         const b = activeBeams[i];
         b.progress += dt * 3.2;
         b.mesh.position.set(
           b.sx + (b.tx - b.sx) * b.progress,
-          1.5 + b.progress * 0.8,
+          1.5 + b.progress * 1.1,
           b.sz + (b.tz - b.sz) * b.progress
         );
         if (b.progress >= 1) {
@@ -1864,10 +1876,10 @@ export function ExpeditionField3D({
           fxQueueRef.current.push({
             kind: "burst",
             x: b.tx,
-            y: 2.3,
+            y: 2.6,
             z: b.tz,
             color: b.color,
-            count: 20,
+            count: 22,
           });
           scene.remove(b.mesh);
           disposeObjectTree(b.mesh);
@@ -1875,7 +1887,6 @@ export function ExpeditionField3D({
         }
       }
 
-      // Step 3D Click Rings
       for (let i = activeRings.length - 1; i >= 0; i--) {
         const r = activeRings[i];
         r.life += dt;
@@ -1892,18 +1903,18 @@ export function ExpeditionField3D({
         }
       }
 
-      // Drift atmospheric snow/motes
+      // Drift atmospheric motes
       const posAttr = ambientGeo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < ambientCount; i++) {
         let ny = posAttr.getY(i) - dt * 0.55;
-        let nx = posAttr.getX(i) - dt * 0.45;
-        if (ny < 0.2) ny = 6.0;
-        if (nx < -24) nx = 24;
+        let nx = posAttr.getX(i) - dt * 0.55;
+        if (ny < 0.2) ny = 8.0;
+        if (nx < -47) nx = 47;
         posAttr.setXY(i, nx, ny);
       }
       posAttr.needsUpdate = true;
 
-      // Update Camera (Smooth 1st Person vs 3rd Person Chase)
+      // Smooth 1st-Person vs 3rd-Person Camera for 96m x 48m World
       const fx = Math.cos(p.yaw);
       const fz = Math.sin(p.yaw);
       let shakeX = 0;
@@ -1915,24 +1926,24 @@ export function ExpeditionField3D({
       }
 
       if (isFirst) {
-        camera.position.set(p.x + shakeX, 1.72 + shakeY, p.z);
-        const lookDist = 10;
+        camera.position.set(p.x + shakeX, 1.82 + shakeY, p.z);
+        const lookDist = 12;
         const cp = Math.cos(p.pitch);
         const sp = Math.sin(p.pitch);
         camera.lookAt(
           p.x + fx * cp * lookDist,
-          1.72 + sp * lookDist,
+          1.82 + sp * lookDist,
           p.z + fz * cp * lookDist
         );
       } else {
-        const targetCamX = p.x - fx * 8.2 + shakeX;
-        const targetCamY = 4.9 - p.pitch * 3.0 + shakeY;
-        const targetCamZ = p.z - fz * 8.2;
+        const targetCamX = p.x - fx * 9.5 + shakeX;
+        const targetCamY = 5.4 - p.pitch * 3.2 + shakeY;
+        const targetCamZ = p.z - fz * 9.5;
         camera.position.lerp(
           new THREE.Vector3(targetCamX, targetCamY, targetCamZ),
           Math.min(1, dt * 8)
         );
-        camera.lookAt(p.x + fx * 2.4, 1.35, p.z + fz * 2.4);
+        camera.lookAt(p.x + fx * 2.8, 1.45, p.z + fz * 2.8);
       }
 
       if (composer) {
@@ -1941,20 +1952,19 @@ export function ExpeditionField3D({
         renderer.render(scene, camera);
       }
 
-      // Draw crisp 2D Mini-Radar overlay
+      // Draw enlarged 196 x 104 2D Mini-Radar overlay (X: -48..48, Z: -24..24)
       const radar = radarCanvasRef.current;
       const rctx = radar?.getContext("2d");
       if (radar && rctx) {
         const rw = radar.width;
         const rh = radar.height;
         rctx.clearRect(0, 0, rw, rh);
-        rctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+        rctx.fillStyle = "rgba(15, 23, 42, 0.82)";
         rctx.fillRect(0, 0, rw, rh);
 
-        const toRx = (wx: number) => ((wx + 24) / 48) * rw;
-        const toRz = (wz: number) => ((wz + 12) / 24) * rh;
+        const toRx = (wx: number) => ((wx + 48) / 96) * rw;
+        const toRz = (wz: number) => ((wz + 24) / 48) * rh;
 
-        // Barrier lines
         rctx.strokeStyle = st.barrier1Open ? "#10b981" : "#ef4444";
         rctx.lineWidth = 1.5;
         rctx.beginPath();
@@ -1968,20 +1978,26 @@ export function ExpeditionField3D({
         rctx.lineTo(toRx(BARRIER2_X), rh - 4);
         rctx.stroke();
 
-        // Objective & Portals
+        // Main Boss marker
+        rctx.fillStyle = st.barrier2Open ? "#34d399" : "#ef4444";
+        rctx.beginPath();
+        rctx.arc(toRx(layout.bossPos.x), toRz(layout.bossPos.z), 4.2, 0, Math.PI * 2);
+        rctx.fill();
+
         st.worldNodes.forEach((n) => {
           if (!n.unlocked) return;
           rctx.fillStyle = n.isObjective
             ? "#fbbf24"
             : n.completed
               ? "#34d399"
-              : "#94a3b8";
+              : n.id.startsWith("clue")
+                ? "#2dd4bf"
+                : "#94a3b8";
           rctx.beginPath();
           rctx.arc(toRx(n.x), toRz(n.z), n.isObjective ? 4 : 2.5, 0, Math.PI * 2);
           rctx.fill();
         });
 
-        // Player arrow
         const pxR = toRx(p.x);
         const pzR = toRz(p.z);
         rctx.save();
@@ -1989,7 +2005,7 @@ export function ExpeditionField3D({
         rctx.rotate(p.yaw);
         rctx.fillStyle = "#60a5fa";
         rctx.beginPath();
-        rctx.moveTo(6, 0);
+        rctx.moveTo(6.5, 0);
         rctx.lineTo(-4, -3.5);
         rctx.lineTo(-4, 3.5);
         rctx.closePath();
@@ -2026,6 +2042,7 @@ export function ExpeditionField3D({
   }, [
     caseFile.id,
     entityPortraitSrc,
+    layout,
     onUnlockFixedItem,
     openNodeModal,
     theme.accentColor,
@@ -2039,7 +2056,7 @@ export function ExpeditionField3D({
   const handleSmartAction = useCallback(() => {
     const p = playerStateRef.current;
     let nearest: WorldNodeSpec | null = null;
-    let bestD = 4.6;
+    let bestD = 5.4;
     for (const n of worldNodes) {
       if (!n.unlocked) continue;
       const d = Math.hypot(n.x - p.x, n.z - p.z);
@@ -2067,12 +2084,13 @@ export function ExpeditionField3D({
 
       if (q.phase === "entity") {
         const p = playerStateRef.current;
+        heroActionRef.current = { kind: "cast", until: performance.now() + 950 };
         fxQueueRef.current.push({
           kind: "beam",
           sx: p.x,
           sz: p.z,
-          tx: 0,
-          tz: 0,
+          tx: layout.bossPos.x,
+          tz: layout.bossPos.z,
           color: isCorrect ? 0xf59e0b : 0x94a3b8,
         });
         setFieldChatter(
@@ -2090,21 +2108,25 @@ export function ExpeditionField3D({
         );
       } else if (q.phase === "rescue") {
         const pos =
-          q.id === rescueQ1.id ? NODE_COORDS.rescue1 : NODE_COORDS.rescue2;
+          q.id === rescueQ1.id ? layout.nodes.rescue1 : layout.nodes.rescue2;
         const rIdx: 0 | 1 = q.id === rescueQ1.id ? 0 : 1;
         if (isCorrect) {
           playSocialSfx("rescue", sfxEnabled);
+          heroActionRef.current = {
+            kind: "celebrate",
+            until: performance.now() + 1200,
+          };
           fxQueueRef.current.push({
             kind: "burst",
             x: pos.x,
-            y: 1.6,
+            y: 1.8,
             z: pos.z,
             color: 0x10b981,
-            count: 22,
+            count: 24,
           });
           setFieldChatter({
             speaker: getTrappedSpeaker(rIdx, q.trappedPerson, true),
-            text: `구해주셔서 고마워요, 준선 요원! 3D 뒤쪽에서 안전하게 따라갈게요!`,
+            text: `구해주셔서 고마워요, 준선 요원! 뒤쪽에서 안전하게 따라갈게요!`,
             side: "left",
           });
         } else {
@@ -2116,14 +2138,20 @@ export function ExpeditionField3D({
         }
       } else {
         const pos =
-          q.id === gateQ1.id ? NODE_COORDS.gateQuiz1 : NODE_COORDS.gateQuiz2;
+          q.id === gateQ1.id ? layout.nodes.gateQuiz1 : layout.nodes.gateQuiz2;
+        if (isCorrect) {
+          heroActionRef.current = {
+            kind: "celebrate",
+            until: performance.now() + 1000,
+          };
+        }
         fxQueueRef.current.push({
           kind: "burst",
           x: pos.x,
-          y: 1.8,
+          y: 2.0,
           z: pos.z,
           color: isCorrect ? 0x1e3a5f : 0x9b2c2c,
-          count: 16,
+          count: 18,
         });
         setFieldChatter(
           isCorrect
@@ -2140,18 +2168,35 @@ export function ExpeditionField3D({
         );
       }
     },
-    [answers, caseFile, gateQ1.id, onSelectOption, rescueQ1.id, sfxEnabled]
+    [
+      answers,
+      caseFile,
+      gateQ1.id,
+      layout.bossPos.x,
+      layout.bossPos.z,
+      layout.nodes.gateQuiz1,
+      layout.nodes.gateQuiz2,
+      layout.nodes.rescue1,
+      layout.nodes.rescue2,
+      onSelectOption,
+      rescueQ1.id,
+      sfxEnabled,
+    ]
   );
 
   const handlePortalChoice = useCallback(
     (isTrueExit: boolean) => {
       if (isTrueExit) {
         playSocialSfx("victory", sfxEnabled);
+        heroActionRef.current = {
+          kind: "celebrate",
+          until: performance.now() + 1400,
+        };
         fxQueueRef.current.push({
           kind: "burst",
-          x: NODE_COORDS.portalA.x,
-          y: 2,
-          z: 0,
+          x: layout.nodes.portalA.x,
+          y: 2.2,
+          z: layout.nodes.portalA.z,
           color: 0xf59e0b,
           count: 34,
         });
@@ -2165,8 +2210,8 @@ export function ExpeditionField3D({
         playSocialSfx("trap", sfxEnabled);
         shakeRef.current = 0.45;
         playerStateRef.current.x = Math.max(
-          BARRIER2_X + 1.5,
-          playerStateRef.current.x - 3.6
+          BARRIER2_X + 2.0,
+          playerStateRef.current.x - 4.8
         );
         fxQueueRef.current.push({
           kind: "burst",
@@ -2185,7 +2230,7 @@ export function ExpeditionField3D({
         setActiveModal(null);
       }
     },
-    [caseFile, onTryExit, sfxEnabled]
+    [caseFile, layout.nodes.portalA.x, layout.nodes.portalA.z, onTryExit, sfxEnabled]
   );
 
   const handleDpadPress = useCallback((fwd: number, turn: number) => {
@@ -2245,7 +2290,7 @@ export function ExpeditionField3D({
         : `헷갈릴 수 있어! 핵심 포인트 [${activeQuizQuestion.teachingPoint}] 꼭 기억하자!`
       : activeQuizQuestion.sceneLead ??
         (activeQuizQuestion.phase === "entity"
-          ? "감히 나의 3D 발원지에 들어왔느냐! 역사 개념의 시험을 받아라!"
+          ? "감히 나의 발원지에 들어왔느냐! 역사 개념의 시험을 받아라!"
           : activeQuizQuestion.phase === "rescue"
             ? "도와주세요! 시간 결계 속에 갇혀 나갈 수가 없어요!"
             : "관문을 여는 열쇠 문제야. 차근차근 풀고 결계를 통과하자!");
@@ -2301,6 +2346,29 @@ export function ExpeditionField3D({
             <span>{cameraView === "first" ? "1인칭 시점 (V)" : "3인칭 시점 (V)"}</span>
           </button>
 
+          <button
+            type="button"
+            onClick={toggleSprintMode}
+            className={cn(
+              "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 transition-colors",
+              sprintToggle
+                ? "border-amber-500 bg-amber-100 text-amber-950"
+                : "border-stone-200 bg-white text-stone-700 hover:border-[#1e3a5f]"
+            )}
+          >
+            <Footprints className="h-3.5 w-3.5" />
+            <span>{sprintToggle ? "달리기 ON" : "달리기 (Shift)"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenTextbookDrawer}
+            className="inline-flex items-center gap-1 rounded-lg border border-teal-300 bg-teal-50 px-2.5 py-1 text-teal-900 hover:bg-teal-100 transition-colors"
+          >
+            <FileSearch className="h-3.5 w-3.5" />
+            <span>교과서 돋보기 ({inspectedClueIds.length}/4)</span>
+          </button>
+
           {combo >= 2 && (
             <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 border border-amber-300 px-2.5 py-1 text-amber-900">
               <Flame className="h-3.5 w-3.5 text-amber-700" />
@@ -2349,7 +2417,7 @@ export function ExpeditionField3D({
         </div>
       )}
 
-      {/* Main 3D WebGL Viewport + Radar + First-Person Crosshair */}
+      {/* Main 3D WebGL Viewport + Enlarged Radar + First-Person Crosshair */}
       <div
         ref={containerRef}
         className="relative w-full min-w-0 max-w-full aspect-[16/9] rounded-2xl border-2 border-[#1e3a5f]/35 bg-[#dbe4ee] overflow-hidden shadow-sm"
@@ -2360,13 +2428,13 @@ export function ExpeditionField3D({
           className="block w-full h-full cursor-grab active:cursor-grabbing select-none touch-none"
         />
 
-        {/* Mini-Radar Overlay */}
+        {/* Enlarged 196 x 104 Mini-Radar Overlay */}
         <div className="pointer-events-none absolute top-2.5 right-2.5 rounded-lg border border-white/30 overflow-hidden shadow-md">
           <canvas
             ref={radarCanvasRef}
-            width={148}
-            height={78}
-            className="block w-[112px] h-[59px] sm:w-[148px] sm:h-[78px]"
+            width={196}
+            height={104}
+            className="block w-[132px] h-[70px] sm:w-[196px] sm:h-[104px]"
           />
         </div>
 
@@ -2383,7 +2451,9 @@ export function ExpeditionField3D({
         {/* Quick View Hint Pill Top Left */}
         <div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-col gap-1">
           <div className="rounded-lg bg-stone-950/70 px-2.5 py-1 text-[13px] font-semibold text-white">
-            {cameraView === "first" ? "1인칭 시점 · 드래그로 둘러보기" : "3인칭 추적 · 드래그 시점 회전"}
+            {cameraView === "first"
+              ? "1인칭 시점 · 96x48m 광역 탐험"
+              : "3인칭 추적 · 96x48m 광역 탐험"}
           </div>
           <div className="rounded-lg bg-stone-950/60 px-2.5 py-0.5 text-[12px] font-medium text-amber-200 hidden sm:block">
             {theme.sitePhotoLabel} · PBR + Bloom 3D
@@ -2406,414 +2476,441 @@ export function ExpeditionField3D({
           </div>
         )}
 
-        {/* Interactive Overlay Modal with Character Portraits */}
-        {activeModal && (
-          <div className="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-            <div className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl border-2 border-[#1e3a5f]/30 bg-white p-5 sm:p-6 space-y-4 shadow-xl">
-              <div className="flex items-start justify-between gap-3 border-b border-stone-200 pb-3">
-                <div className="space-y-0.5">
-                  <p className="text-[13px] font-bold text-[#9b2c2c] tabular-nums">
-                    {caseFile.code} · 제 {runNumber}차 3D 현장 출동
-                  </p>
-                  <h3 className="font-serif text-xl font-bold text-stone-900">
-                    {activeModal.kind === "seniorLog" && `${seniorLog.logCode}`}
-                    {activeModal.kind === "entryRitual" && "구역 진입 절차 의식"}
-                    {activeModal.kind === "itemPedestal" &&
-                      `핵심 개념 장비 · ${entityItem.name}`}
-                    {activeModal.kind === "quiz" && activeModal.titleLabel}
-                    {activeModal.kind === "drill" && caseFile.drill.title}
-                    {activeModal.kind === "portal" &&
-                      `탈출 포털 ${activeModal.portalIndex === 0 ? "A" : "B"} 검증`}
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveModal(null)}
-                  aria-label="창 닫기"
-                  className="rounded-lg border border-stone-200 p-1.5 text-stone-500 hover:text-stone-900"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              {activeModal.kind === "seniorLog" && (
-                <div className="space-y-4 text-[14px]">
-                  <RpgDialogueBox
-                    speaker={getSeniorSpeaker(caseFile, "senior")}
-                    text={`[${caseFile.siteName}] 출동 요약과 여백에 남긴 선배들의 손글씨 메모까지 꼼꼼히 확인하고 가!`}
-                    compact
-                  />
-                  <p className="rounded-xl border border-stone-200 bg-[#fafaf8] p-3.5 leading-relaxed text-stone-800 [word-break:keep-all]">
-                    {seniorLog.summaryNarrative}
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="rounded-xl border border-[#1e3a5f]/30 bg-[#f5f8fb] p-3.5 space-y-1">
-                      <p className="font-bold text-[#1e3a5f] text-[13px]">진입 수칙</p>
-                      <p className="text-stone-800 [word-break:keep-all]">
-                        {seniorLog.entryProtocol}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-3.5 space-y-1">
-                      <p className="font-bold text-emerald-900 text-[13px]">탈출 수칙</p>
-                      <p className="text-stone-800 [word-break:keep-all]">
-                        {seniorLog.exitProtocol}
-                      </p>
-                    </div>
+        {/* Interactive Overlay Modal */}
+        {activeModal?.kind === "clue" ? (
+          <FieldClueInspectorModal
+            caseFile={caseFile}
+            clueIndex={activeModal.clueIndex}
+            alreadyInspected={inspectedClueIds.includes(
+              `clue-${caseFile.id}-${activeModal.clueIndex}`
+            )}
+            onMarkInspected={(clueId) => {
+              playSocialSfx("ritual", sfxEnabled);
+              onInspectClue(clueId);
+              setFieldChatter({
+                speaker: getJunseonSpeaker("victory"),
+                text: `현장 사료 #${activeModal.clueIndex + 1} 감식 완료! 교과서 핵심 개념이 머리에 쏙 들어왔어 (+15 RP)`,
+                side: "right",
+              });
+            }}
+            onClose={() => setActiveModal(null)}
+          />
+        ) : (
+          activeModal && (
+            <div className="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+              <div className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl border-2 border-[#1e3a5f]/30 bg-white p-5 sm:p-6 space-y-4 shadow-xl">
+                <div className="flex items-start justify-between gap-3 border-b border-stone-200 pb-3">
+                  <div className="space-y-0.5">
+                    <p className="text-[13px] font-bold text-[#9b2c2c] tabular-nums">
+                      {caseFile.code} · 제 {runNumber}차 3D 현장 출동
+                    </p>
+                    <h3 className="font-serif text-xl font-bold text-stone-900">
+                      {activeModal.kind === "seniorLog" && `${seniorLog.logCode}`}
+                      {activeModal.kind === "entryRitual" && "구역 진입 절차 의식"}
+                      {activeModal.kind === "itemPedestal" &&
+                        `핵심 개념 장비 · ${entityItem.name}`}
+                      {activeModal.kind === "quiz" && activeModal.titleLabel}
+                      {activeModal.kind === "drill" && caseFile.drill.title}
+                      {activeModal.kind === "portal" &&
+                        `탈출 포털 ${activeModal.portalIndex === 0 ? "A" : "B"} 검증`}
+                    </h3>
                   </div>
-                  <div className="space-y-2">
-                    {seniorLog.crisisResponses.map((cr, idx) => (
-                      <div
-                        key={cr.threat}
-                        className="rounded-xl border border-stone-200 p-3 space-y-1"
-                      >
-                        <p className="text-[13px] font-bold text-[#9b2c2c]">
-                          위기 {idx + 1}. {cr.threat}
-                        </p>
-                        <p className="text-[13px] text-stone-800">
-                          대응법: {cr.countermeasure}
+                  <button
+                    type="button"
+                    onClick={() => setActiveModal(null)}
+                    aria-label="창 닫기"
+                    className="rounded-lg border border-stone-200 p-1.5 text-stone-500 hover:text-stone-900"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {activeModal.kind === "seniorLog" && (
+                  <div className="space-y-4 text-[14px]">
+                    <RpgDialogueBox
+                      speaker={getSeniorSpeaker(caseFile, "senior")}
+                      text={`[${caseFile.siteName}] 출동 요약과 여백에 남긴 선배들의 손글씨 메모까지 꼼꼼히 확인하고 가!`}
+                      compact
+                    />
+                    <p className="rounded-xl border border-stone-200 bg-[#fafaf8] p-3.5 leading-relaxed text-stone-800 [word-break:keep-all]">
+                      {seniorLog.summaryNarrative}
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="rounded-xl border border-[#1e3a5f]/30 bg-[#f5f8fb] p-3.5 space-y-1">
+                        <p className="font-bold text-[#1e3a5f] text-[13px]">진입 수칙</p>
+                        <p className="text-stone-800 [word-break:keep-all]">
+                          {seniorLog.entryProtocol}
                         </p>
                       </div>
-                    ))}
-                  </div>
-                  <SeniorMarginNotes notes={seniorLog.marginNotes} />
-                  <div className="flex justify-end">
-                    <Button
-                      type="button"
-                      onClick={() => setActiveModal(null)}
-                      className="rounded-xl bg-[#1e3a5f] text-white"
-                    >
-                      3D 탐험으로 돌아가기
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              {activeModal.kind === "entryRitual" && (
-                <div className="space-y-4">
-                  <RpgDialogueBox
-                    speaker={getJunseonSpeaker(entryRitualDone ? "victory" : "agent")}
-                    side="right"
-                    text={
-                      entryRitualDone
-                        ? "진입 수칙 실행 완료! 이제 양쪽 관문 기둥으로 이동해 1차 결계를 열자!"
-                        : "여기가 구역 입구 제단이야! 선배 일지에 적힌 진입 절차를 실행해서 경계를 통과하자"
-                    }
-                    compact
-                  />
-                  <p className="rounded-xl border border-[#1e3a5f]/30 bg-[#f5f8fb] p-4 text-[15px] leading-relaxed font-medium text-stone-900 [word-break:keep-all]">
-                    {seniorLog.entryProtocol}
-                  </p>
-                  {entryRitualDone ? (
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 text-[14px] font-bold text-emerald-900">
-                      <span className="inline-flex items-center gap-1.5">
-                        <CheckCircle2 className="h-4 w-4" />
-                        <span>구역 진입 절차 실행 완료</span>
-                      </span>
+                      <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-3.5 space-y-1">
+                        <p className="font-bold text-emerald-900 text-[13px]">탈출 수칙</p>
+                        <p className="text-stone-800 [word-break:keep-all]">
+                          {seniorLog.exitProtocol}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      {seniorLog.crisisResponses.map((cr, idx) => (
+                        <div
+                          key={cr.threat}
+                          className="rounded-xl border border-stone-200 p-3 space-y-1"
+                        >
+                          <p className="text-[13px] font-bold text-[#9b2c2c]">
+                            위기 {idx + 1}. {cr.threat}
+                          </p>
+                          <p className="text-[13px] text-stone-800">
+                            대응법: {cr.countermeasure}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                    <SeniorMarginNotes notes={seniorLog.marginNotes} />
+                    <div className="flex justify-end">
                       <Button
                         type="button"
                         onClick={() => setActiveModal(null)}
-                        className="rounded-xl bg-emerald-800 text-white"
+                        className="rounded-xl bg-[#1e3a5f] text-white"
                       >
-                        계속 이동하기
+                        3D 탐험으로 돌아가기
                       </Button>
                     </div>
-                  ) : (
+                  </div>
+                )}
+
+                {activeModal.kind === "entryRitual" && (
+                  <div className="space-y-4">
+                    <RpgDialogueBox
+                      speaker={getJunseonSpeaker(entryRitualDone ? "victory" : "agent")}
+                      side="right"
+                      text={
+                        entryRitualDone
+                          ? "진입 수칙 실행 완료! 이제 양쪽 석등 관문으로 이동해 1차 결계를 열자!"
+                          : "여기가 구역 입구 제단이야! 선배 일지에 적힌 진입 절차를 실행해서 경계를 통과하자"
+                      }
+                      compact
+                    />
+                    <p className="rounded-xl border border-[#1e3a5f]/30 bg-[#f5f8fb] p-4 text-[15px] leading-relaxed font-medium text-stone-900 [word-break:keep-all]">
+                      {seniorLog.entryProtocol}
+                    </p>
+                    {entryRitualDone ? (
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 text-[14px] font-bold text-emerald-900">
+                        <span className="inline-flex items-center gap-1.5">
+                          <CheckCircle2 className="h-4 w-4" />
+                          <span>구역 진입 절차 실행 완료</span>
+                        </span>
+                        <Button
+                          type="button"
+                          onClick={() => setActiveModal(null)}
+                          className="rounded-xl bg-emerald-800 text-white"
+                        >
+                          계속 이동하기
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="flex justify-end">
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            playSocialSfx("ritual", sfxEnabled);
+                            fxQueueRef.current.push({
+                              kind: "burst",
+                              x: layout.nodes.entryAltar.x,
+                              y: 1.8,
+                              z: layout.nodes.entryAltar.z,
+                              color: 0x1e3a5f,
+                              count: 22,
+                            });
+                            onExecuteEntryRitual();
+                            setFieldChatter({
+                              speaker: getJunseonSpeaker("agent"),
+                              text: "좋아! 진입 수칙 실행 완료! 이제 석등 관문 2곳의 퀴즈를 풀자!",
+                              side: "right",
+                            });
+                            setActiveModal(null);
+                          }}
+                          className="h-11 rounded-xl bg-[#1e3a5f] text-white px-5 font-bold hover:bg-[#162c49]"
+                        >
+                          <DoorOpen className="h-4 w-4" />
+                          <span>진입 절차 실행 · 구역 안으로 진입</span>
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {activeModal.kind === "itemPedestal" && (
+                  <div className="space-y-4">
+                    <RpgDialogueBox
+                      speaker={
+                        entityItemActivated
+                          ? getJunseonSpeaker("victory")
+                          : getSeniorSpeaker(caseFile, "senior")
+                      }
+                      side={entityItemActivated ? "right" : "left"}
+                      text={
+                        entityItemActivated
+                          ? `[${entityItem.name}] 장착 완료! 이제 아종 개체들에게 빛을 발사하자!`
+                          : `준선 요원! 유물 전시함에서 [${entityItem.name}]을 가동해야 이상 개체의 파동을 막아낼 수 있어`
+                      }
+                      compact
+                    />
+                    <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-4 space-y-2">
+                      <p className="text-[13px] font-bold text-amber-900">
+                        {entityItem.pageRef} · 핵심 개념 장비
+                      </p>
+                      <p className="font-serif text-lg font-bold text-stone-900">
+                        {entityItem.name}
+                      </p>
+                      <p className="text-[14px] text-stone-700 leading-relaxed">
+                        {entityItem.lore}
+                      </p>
+                      <p className="text-[13px] font-bold text-[#1e3a5f]">
+                        핵심 암기: {entityItem.examCore}
+                      </p>
+                    </div>
                     <div className="flex justify-end">
                       <Button
                         type="button"
                         onClick={() => {
-                          playSocialSfx("ritual", sfxEnabled);
-                          fxQueueRef.current.push({
-                            kind: "burst",
-                            x: NODE_COORDS.entryAltar.x,
-                            y: 1.6,
-                            z: NODE_COORDS.entryAltar.z,
-                            color: 0x1e3a5f,
-                            count: 20,
-                          });
-                          onExecuteEntryRitual();
-                          setFieldChatter({
-                            speaker: getJunseonSpeaker("agent"),
-                            text: "좋아! 진입 수칙 실행 완료! 이제 1구역 기둥 2곳의 관문 퀴즈를 풀자!",
-                            side: "right",
-                          });
+                          if (!entityItemActivated) {
+                            playSocialSfx("ritual", sfxEnabled);
+                            fxQueueRef.current.push({
+                              kind: "burst",
+                              x: layout.nodes.itemPedestal.x,
+                              y: 2.0,
+                              z: layout.nodes.itemPedestal.z,
+                              color: 0xf59e0b,
+                              count: 22,
+                            });
+                            onActivateEntityItem();
+                            setFieldChatter({
+                              speaker: getJunseonSpeaker("victory"),
+                              text: `[${entityItem.name}] 가동 완료! 이제 [${caseFile.entityName}]와 아종 개체에게 맞서자!`,
+                              side: "right",
+                            });
+                          }
                           setActiveModal(null);
                         }}
-                        className="h-11 rounded-xl bg-[#1e3a5f] text-white px-5 font-bold hover:bg-[#162c49]"
+                        className="h-11 rounded-xl bg-[#9b2c2c] text-white px-5 font-bold hover:bg-[#7f2323]"
                       >
-                        <DoorOpen className="h-4 w-4" />
-                        <span>진입 절차 실행 · 구역 안으로 진입</span>
+                        <span>
+                          {entityItemActivated
+                            ? "장비 가동 확인 · 개체로 이동"
+                            : "개념 장비 가동 & 대결 준비"}
+                        </span>
                       </Button>
                     </div>
-                  )}
-                </div>
-              )}
-
-              {activeModal.kind === "itemPedestal" && (
-                <div className="space-y-4">
-                  <RpgDialogueBox
-                    speaker={
-                      entityItemActivated
-                        ? getJunseonSpeaker("victory")
-                        : getSeniorSpeaker(caseFile, "senior")
-                    }
-                    side={entityItemActivated ? "right" : "left"}
-                    text={
-                      entityItemActivated
-                        ? `[${entityItem.name}] 장착 완료! 이제 발원지 중앙의 이상 개체에게 빛을 발사하자!`
-                        : `준선 요원! 여기서 핵심 개념 장비 [${entityItem.name}]을 가동해야 이상 개체의 파동을 막아낼 수 있어`
-                    }
-                    compact
-                  />
-                  <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-4 space-y-2">
-                    <p className="text-[13px] font-bold text-amber-900">
-                      {entityItem.pageRef} · 핵심 개념 장비
-                    </p>
-                    <p className="font-serif text-lg font-bold text-stone-900">
-                      {entityItem.name}
-                    </p>
-                    <p className="text-[14px] text-stone-700 leading-relaxed">
-                      {entityItem.lore}
-                    </p>
-                    <p className="text-[13px] font-bold text-[#1e3a5f]">
-                      핵심 암기: {entityItem.examCore}
-                    </p>
                   </div>
-                  <div className="flex justify-end">
-                    <Button
-                      type="button"
-                      onClick={() => {
-                        if (!entityItemActivated) {
-                          playSocialSfx("ritual", sfxEnabled);
-                          fxQueueRef.current.push({
-                            kind: "burst",
-                            x: NODE_COORDS.itemPedestal.x,
-                            y: 1.8,
-                            z: NODE_COORDS.itemPedestal.z,
-                            color: 0xf59e0b,
-                            count: 20,
-                          });
-                          onActivateEntityItem();
-                          setFieldChatter({
-                            speaker: getJunseonSpeaker("victory"),
-                            text: `[${entityItem.name}] 가동 완료! 이제 [${caseFile.entityName}]에게 다가가 정체를 밝혀내자!`,
-                            side: "right",
-                          });
-                        }
-                        setActiveModal(null);
-                      }}
-                      className="h-11 rounded-xl bg-[#9b2c2c] text-white px-5 font-bold hover:bg-[#7f2323]"
-                    >
-                      <span>
-                        {entityItemActivated
-                          ? "장비 가동 확인 · 개체로 이동"
-                          : "개념 장비 가동 & 대결 준비"}
-                      </span>
-                    </Button>
-                  </div>
-                </div>
-              )}
+                )}
 
-              {activeQuizModal && activeQuizQuestion && quizDialogueSpeaker && (
-                <div className="space-y-4">
-                  <RpgDialogueBox
-                    speaker={quizDialogueSpeaker}
-                    side={quizDialogueSide}
-                    text={quizDialogueText}
-                  />
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] font-bold">
-                      <span className="text-[#9b2c2c]">
-                        {caseFile.pageRange} · 핵심 개념: {activeQuizQuestion.conceptTitle}
-                      </span>
-                      {activeQuizModal.rescueMode && activeQuizQuestion.trappedPerson && (
-                        <span className="text-[#1f513f]">
-                          실종자: {activeQuizQuestion.trappedPerson}
+                {activeQuizModal && activeQuizQuestion && quizDialogueSpeaker && (
+                  <div className="space-y-4">
+                    <RpgDialogueBox
+                      speaker={quizDialogueSpeaker}
+                      side={quizDialogueSide}
+                      text={quizDialogueText}
+                    />
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] font-bold">
+                        <span className="text-[#9b2c2c]">
+                          {caseFile.pageRange} · 핵심 개념: {activeQuizQuestion.conceptTitle}
                         </span>
-                      )}
-                    </div>
-                    <p className="text-[16px] font-bold text-stone-900 leading-snug [word-break:keep-all] pt-1">
-                      {activeQuizQuestion.prompt}
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-2">
-                    {activeQuizQuestion.options.map((opt, idx) => {
-                      const isChosen = activeQuizPicked === idx;
-                      const isRightOpt = idx === activeQuizQuestion.correctIndex;
-                      return (
-                        <button
-                          key={opt}
-                          type="button"
-                          disabled={activeQuizAnswered}
-                          onClick={() => handleOptionAnswerInModal(activeQuizQuestion, idx)}
-                          className={cn(
-                            "rounded-xl border px-4 py-3 text-left text-[14px] font-medium transition-colors [word-break:keep-all]",
-                            !activeQuizAnswered
-                              ? "border-stone-200 bg-white text-stone-800 hover:border-[#1e3a5f] hover:bg-[#f5f8fb]"
-                              : isRightOpt
-                                ? "border-emerald-400 bg-emerald-50 text-emerald-950 font-semibold"
-                                : isChosen
-                                  ? "border-[#9b2c2c] bg-[#fdf3f3] text-[#9b2c2c] font-semibold"
-                                  : "border-stone-200 bg-stone-50 text-stone-400"
-                          )}
-                        >
-                          <span className="font-bold mr-2 tabular-nums">{idx + 1}.</span>
-                          <span>{opt}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {activeQuizAnswered && (
-                    <div
-                      className={cn(
-                        "rounded-xl border p-3.5 space-y-1.5 text-[14px]",
-                        activeQuizCorrect
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-950"
-                          : "border-[#9b2c2c]/30 bg-[#fdf3f3] text-[#9b2c2c]"
-                      )}
-                    >
-                      <p className="font-bold flex items-center gap-1.5">
-                        <Sparkles className="h-4 w-4 shrink-0" />
-                        <span>이번 문제의 가르침: {activeQuizQuestion.teachingPoint}</span>
-                      </p>
-                      <p className="text-[13px] opacity-95 leading-relaxed [word-break:keep-all]">
-                        {activeQuizQuestion.explanation}
+                        {activeQuizModal.rescueMode && activeQuizQuestion.trappedPerson && (
+                          <span className="text-[#1f513f]">
+                            실종자: {activeQuizQuestion.trappedPerson}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[16px] font-bold text-stone-900 leading-snug [word-break:keep-all] pt-1">
+                        {activeQuizQuestion.prompt}
                       </p>
                     </div>
-                  )}
 
-                  <div className="flex justify-end">
-                    <Button
-                      type="button"
-                      onClick={() => setActiveModal(null)}
-                      className="rounded-xl bg-[#1e3a5f] text-white px-5"
-                    >
-                      {activeQuizAnswered ? "확인 · 3D 탐험 계속" : "나중에 풀고 이동"}
-                    </Button>
-                  </div>
-                </div>
-              )}
+                    {!activeQuizAnswered && (
+                      <QuizTextbookHint
+                        caseFile={caseFile}
+                        question={activeQuizQuestion}
+                      />
+                    )}
 
-              {activeModal.kind === "drill" && (
-                <div className="space-y-4">
-                  <RpgDialogueBox
-                    speaker={
-                      drillDone || drillJustDone
-                        ? getJunseonSpeaker("victory")
-                        : getEntitySpeaker(caseFile)
-                    }
-                    side={drillDone || drillJustDone ? "right" : "left"}
-                    text={
-                      drillDone || drillJustDone
-                        ? "격리 프로토콜 완수! 2차 결계가 열렸으니 3구역 실종자들을 구하러 가자!"
-                        : "크르르... 네가 과연 뒤섞인 역사 단서들을 올바르게 맞추고 나를 봉인할 수 있을까?"
-                    }
-                    compact
-                  />
-                  <CaseDrillRunner
-                    drill={caseFile.drill}
-                    completed={drillDone || drillJustDone}
-                    onComplete={() => {
-                      playSocialSfx("bossHit", sfxEnabled);
-                      setDrillJustDone(true);
-                      onDrillComplete();
-                      setFieldChatter({
-                        speaker: getJunseonSpeaker("victory"),
-                        text: "개체 완전 격리 성공! 2차 결계가 열렸으니 3구역 실종자들을 구하러 가자!",
-                        side: "right",
-                      });
-                    }}
-                  />
-                  {(drillDone || drillJustDone) && (
+                    <div className="grid grid-cols-1 gap-2">
+                      {activeQuizQuestion.options.map((opt, idx) => {
+                        const isChosen = activeQuizPicked === idx;
+                        const isRightOpt = idx === activeQuizQuestion.correctIndex;
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            disabled={activeQuizAnswered}
+                            onClick={() => handleOptionAnswerInModal(activeQuizQuestion, idx)}
+                            className={cn(
+                              "rounded-xl border px-4 py-3 text-left text-[14px] font-medium transition-colors [word-break:keep-all]",
+                              !activeQuizAnswered
+                                ? "border-stone-200 bg-white text-stone-800 hover:border-[#1e3a5f] hover:bg-[#f5f8fb]"
+                                : isRightOpt
+                                  ? "border-emerald-400 bg-emerald-50 text-emerald-950 font-semibold"
+                                  : isChosen
+                                    ? "border-[#9b2c2c] bg-[#fdf3f3] text-[#9b2c2c] font-semibold"
+                                    : "border-stone-200 bg-stone-50 text-stone-400"
+                            )}
+                          >
+                            <span className="font-bold mr-2 tabular-nums">{idx + 1}.</span>
+                            <span>{opt}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {activeQuizAnswered && (
+                      <div
+                        className={cn(
+                          "rounded-xl border p-3.5 space-y-1.5 text-[14px]",
+                          activeQuizCorrect
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-950"
+                            : "border-[#9b2c2c]/30 bg-[#fdf3f3] text-[#9b2c2c]"
+                        )}
+                      >
+                        <p className="font-bold flex items-center gap-1.5">
+                          <Sparkles className="h-4 w-4 shrink-0" />
+                          <span>이번 문제의 가르침: {activeQuizQuestion.teachingPoint}</span>
+                        </p>
+                        <p className="text-[13px] opacity-95 leading-relaxed [word-break:keep-all]">
+                          {activeQuizQuestion.explanation}
+                        </p>
+                      </div>
+                    )}
+
                     <div className="flex justify-end">
                       <Button
                         type="button"
                         onClick={() => setActiveModal(null)}
-                        className="rounded-xl bg-emerald-800 text-white px-5 font-bold"
+                        className="rounded-xl bg-[#1e3a5f] text-white px-5"
                       >
-                        격리 완료! 3구역 실종자 구조하러 가기
+                        {activeQuizAnswered ? "확인 · 3D 탐험 계속" : "나중에 풀고 이동"}
                       </Button>
                     </div>
-                  )}
-                </div>
-              )}
-
-              {activeModal.kind === "portal" && modalNodeExitChoice && (
-                <div className="space-y-4">
-                  <RpgDialogueBox
-                    speaker={
-                      exitRitualDone && modalNodeExitChoice.isTrueExit
-                        ? getJunseonSpeaker("victory")
-                        : getSeniorSpeaker(caseFile, "senior")
-                    }
-                    side={
-                      exitRitualDone && modalNodeExitChoice.isTrueExit
-                        ? "right"
-                        : "left"
-                    }
-                    text={
-                      exitRitualDone && modalNodeExitChoice.isTrueExit
-                        ? "정확히 일치해! 구출한 분들과 함께 현실 세계로 탈출하자!"
-                        : "조심해 준선! 잘못된 탈출법을 고르면 구역에 갇힐 수 있어. 선배 일지와 똑같은지 확인해 봐!"
-                    }
-                    compact
-                  />
-                  <div className="rounded-xl border border-stone-200 bg-[#fafaf8] p-4 space-y-1.5">
-                    <p className="text-[13px] font-bold text-[#1e3a5f] inline-flex items-center gap-1.5">
-                      <LogOut className="h-4 w-4" />
-                      <span>이 포털이 안내하는 탈출 방법</span>
-                    </p>
-                    <p className="text-[15px] font-medium text-stone-900 leading-relaxed [word-break:keep-all]">
-                      {modalNodeExitChoice.text}
-                    </p>
                   </div>
+                )}
 
-                  {exitRitualDone && modalNodeExitChoice.isTrueExit ? (
-                    <div className="space-y-3">
-                      <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 text-[14px] font-bold text-emerald-900 flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                        <span>
-                          올바른 탈출 수칙 확인 완료! 구출한 사람들과 귀환해 내 탐사일지를 작성할 수 있습니다
-                        </span>
-                      </div>
+                {activeModal.kind === "drill" && (
+                  <div className="space-y-4">
+                    <RpgDialogueBox
+                      speaker={
+                        drillDone || drillJustDone
+                          ? getJunseonSpeaker("victory")
+                          : getEntitySpeaker(caseFile)
+                      }
+                      side={drillDone || drillJustDone ? "right" : "left"}
+                      text={
+                        drillDone || drillJustDone
+                          ? "격리 프로토콜 완수! 2차 결계가 열렸으니 3구역 실종자들을 구하러 가자!"
+                          : "크르르... 네가 과연 뒤섞인 역사 단서들을 올바르게 맞추고 나를 봉인할 수 있을까?"
+                      }
+                      compact
+                    />
+                    <CaseDrillRunner
+                      drill={caseFile.drill}
+                      completed={drillDone || drillJustDone}
+                      onComplete={() => {
+                        playSocialSfx("bossHit", sfxEnabled);
+                        setDrillJustDone(true);
+                        onDrillComplete();
+                        setFieldChatter({
+                          speaker: getJunseonSpeaker("victory"),
+                          text: "개체 완전 격리 성공! 2차 결계가 열렸으니 3구역 실종자들을 구하러 가자!",
+                          side: "right",
+                        });
+                      }}
+                    />
+                    {(drillDone || drillJustDone) && (
                       <div className="flex justify-end">
                         <Button
                           type="button"
-                          onClick={onFinishRun}
-                          className="h-11 rounded-xl bg-emerald-800 text-white px-6 font-bold hover:bg-emerald-900"
+                          onClick={() => setActiveModal(null)}
+                          className="rounded-xl bg-emerald-800 text-white px-5 font-bold"
                         >
-                          <ShieldCheck className="h-4 w-4" />
-                          <span>[{rescueItem.name}] 획득 · 구역 탈출 & 내 탐사일지 작성</span>
+                          격리 완료! 3구역 실종자 구조하러 가기
                         </Button>
                       </div>
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setActiveModal({ kind: "seniorLog" })}
-                        className="rounded-xl bg-white"
-                      >
-                        <ScrollText className="h-4 w-4" />
-                        <span>선배 일지 탈출 수칙 확인</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        onClick={() => handlePortalChoice(modalNodeExitChoice.isTrueExit)}
-                        className="h-11 rounded-xl bg-[#9b2c2c] text-white px-5 font-bold hover:bg-[#7f2323]"
-                      >
+                    )}
+                  </div>
+                )}
+
+                {activeModal.kind === "portal" && modalNodeExitChoice && (
+                  <div className="space-y-4">
+                    <RpgDialogueBox
+                      speaker={
+                        exitRitualDone && modalNodeExitChoice.isTrueExit
+                          ? getJunseonSpeaker("victory")
+                          : getSeniorSpeaker(caseFile, "senior")
+                      }
+                      side={
+                        exitRitualDone && modalNodeExitChoice.isTrueExit
+                          ? "right"
+                          : "left"
+                      }
+                      text={
+                        exitRitualDone && modalNodeExitChoice.isTrueExit
+                          ? "정확히 일치해! 구출한 분들과 함께 현실 세계로 탈출하자!"
+                          : "조심해 준선! 잘못된 탈출법을 고르면 구역에 갇힐 수 있어. 선배 일지와 똑같은지 확인해 봐!"
+                      }
+                      compact
+                    />
+                    <div className="rounded-xl border border-stone-200 bg-[#fafaf8] p-4 space-y-1.5">
+                      <p className="text-[13px] font-bold text-[#1e3a5f] inline-flex items-center gap-1.5">
                         <LogOut className="h-4 w-4" />
-                        <span>이 탈출법으로 구역 나가기</span>
-                      </Button>
+                        <span>이 포털이 안내하는 탈출 방법</span>
+                      </p>
+                      <p className="text-[15px] font-medium text-stone-900 leading-relaxed [word-break:keep-all]">
+                        {modalNodeExitChoice.text}
+                      </p>
                     </div>
-                  )}
-                </div>
-              )}
+
+                    {exitRitualDone && modalNodeExitChoice.isTrueExit ? (
+                      <div className="space-y-3">
+                        <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 text-[14px] font-bold text-emerald-900 flex items-center gap-2">
+                          <CheckCircle2 className="h-4 w-4 shrink-0" />
+                          <span>
+                            올바른 탈출 수칙 확인 완료! 구출한 사람들과 귀환해 내 탐사일지를 작성할 수 있습니다
+                          </span>
+                        </div>
+                        <div className="flex justify-end">
+                          <Button
+                            type="button"
+                            onClick={onFinishRun}
+                            className="h-11 rounded-xl bg-emerald-800 text-white px-6 font-bold hover:bg-emerald-900"
+                          >
+                            <ShieldCheck className="h-4 w-4" />
+                            <span>[{rescueItem.name}] 획득 · 구역 탈출 & 내 탐사일지 작성</span>
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setActiveModal({ kind: "seniorLog" })}
+                          className="rounded-xl bg-white"
+                        >
+                          <ScrollText className="h-4 w-4" />
+                          <span>선배 일지 탈출 수칙 확인</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          onClick={() => handlePortalChoice(modalNodeExitChoice.isTrueExit)}
+                          className="h-11 rounded-xl bg-[#9b2c2c] text-white px-5 font-bold hover:bg-[#7f2323]"
+                        >
+                          <LogOut className="h-4 w-4" />
+                          <span>이 탈출법으로 구역 나가기</span>
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
+          )
         )}
       </div>
 
@@ -2899,10 +2996,10 @@ export function ExpeditionField3D({
 
           <div className="text-[13px] text-stone-600 space-y-0.5 [word-break:keep-all]">
             <p className="font-bold text-stone-800">
-              3D 조작: WASD 이동 · 드래그/좌우키 시점 회전 · V(1/3인칭 전환) · 스페이스(조사)
+              3D 조작: WASD 이동 · Shift 달리기 · 드래그 회전 · V(1/3인칭) · 스페이스(조사)
             </p>
             <p className="hidden sm:block">
-              바닥이나 빛나는 유물을 직접 클릭해 이동할 수도 있습니다
+              바닥 황금 화살표를 따라 이동하거나 사료 돋보기를 클릭해 +15 RP를 획득하세요
             </p>
           </div>
         </div>
@@ -2940,7 +3037,7 @@ export function ExpeditionField3D({
               : "border-stone-200 bg-white text-stone-700"
           )}
         >
-          <span>1구역 진입 의식·관문</span>
+          <span>1구역 진입 의식·석등 관문</span>
           <span className="tabular-nums">
             {barrier1Open
               ? "통과"
@@ -2955,7 +3052,7 @@ export function ExpeditionField3D({
               : "border-stone-200 bg-white text-stone-700"
           )}
         >
-          <span>2구역 개체·드릴</span>
+          <span>2구역 아종 개체·콘솔</span>
           <span className="tabular-nums">
             {barrier2Open
               ? "격리 완료"
@@ -2970,7 +3067,7 @@ export function ExpeditionField3D({
               : "border-stone-200 bg-white text-stone-700"
           )}
         >
-          <span>3구역 구조·탈출</span>
+          <span>3구역 구조·사료 {inspectedClueIds.length}/4</span>
           <span className="tabular-nums">
             {exitRitualDone
               ? "탈출 가능"

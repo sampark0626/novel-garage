@@ -240,6 +240,13 @@ export function SocialAnomalyHQ() {
     });
   }
 
+  function handleBonusRp(amount: number) {
+    updateProgress((prev) => ({
+      ...prev,
+      xp: prev.xp + amount,
+    }));
+  }
+
   function handleClearWrong(questionId: string) {
     updateProgress((prev) => ({
       ...prev,
@@ -462,6 +469,7 @@ export function SocialAnomalyHQ() {
           onBack={() => setSelectedCaseId(null)}
           onSelectCase={openCase}
           onReadGuidelines={() => handleReadGuidelines(selectedCase.id)}
+          onBonusRp={handleBonusRp}
           onDrillComplete={() => handleDrillComplete(selectedCase.id)}
           onUnlockFixedItem={handleUnlockFixedItem}
           onAnswerQuestion={handleAnswerQuestion}
