@@ -58,7 +58,7 @@ export default function LoginPage() {
                     )}
                   >
                     <Home className="h-4 w-4" />
-                    <span>준선이의 집필실 홈으로</span>
+                    <span>소설 창고 · 공부방 홈으로</span>
                   </Link>
                 )}
               </div>

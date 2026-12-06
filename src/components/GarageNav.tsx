@@ -1,6 +1,14 @@
 "use client";
 
-import { BookOpen, Feather, Home, PenLine, Users } from "lucide-react";
+import {
+  BookOpen,
+  Compass,
+  Feather,
+  GraduationCap,
+  Home,
+  PenLine,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UserStatusBadge } from "@/components/UserStatusBadge";
@@ -23,7 +31,7 @@ export function GarageSidebar() {
               준선이의 소설 집필실
             </p>
             <p className="text-[13px] font-medium text-stone-500">
-              Novel Garage
+              소설 창고 · 아지트 홈으로
             </p>
           </div>
         </Link>
@@ -42,17 +50,17 @@ export function GarageSidebar() {
 
       <nav className="flex-1 px-3 py-4 space-y-1" aria-label="창작 메뉴">
         <Link
-          href="/"
+          href="/studio"
           className={cn(
             "flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-150",
-            pathname === "/"
+            pathname === "/studio"
               ? "bg-[#ebf0f5] text-[#1e3a5f] font-semibold"
               : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
           )}
         >
           <span className="flex items-center gap-2.5">
             <Home className="h-4 w-4 shrink-0" />
-            <span>집필실 홈</span>
+            <span>소설 창고 홈</span>
           </span>
         </Link>
 
@@ -83,8 +91,24 @@ export function GarageSidebar() {
         })}
 
         <div className="pt-4 pb-1.5 px-3 text-[13px] font-semibold text-stone-400">
-          독자 · 관리
+          아지트 · 독자 · 관리
         </div>
+
+        <Link
+          href="/"
+          className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-stone-600 hover:bg-stone-100 hover:text-stone-900 transition-colors duration-150"
+        >
+          <Compass className="h-4 w-4 shrink-0" />
+          <span>아지트 입구</span>
+        </Link>
+
+        <Link
+          href="/study"
+          className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-stone-600 hover:bg-stone-100 hover:text-stone-900 transition-colors duration-150"
+        >
+          <GraduationCap className="h-4 w-4 shrink-0" />
+          <span>공부방으로 이동</span>
+        </Link>
 
         <Link
           href="/read"
@@ -147,19 +171,19 @@ export function GarageMobileHeader() {
             <Feather className="h-4 w-4" />
           </span>
           <span className="font-serif text-[15px] font-bold tracking-tight text-stone-900 truncate">
-            준선이의 소설 집필실
+            준선이의 소설 창고
           </span>
         </Link>
         <div className="flex items-center gap-2 shrink-0">
           <UserStatusBadge />
           <Link
-            href="/novel"
+            href="/study"
             className={cn(
-              buttonVariants({ size: "xs" }),
-              "min-h-8 rounded-full bg-[#1e3a5f] text-white px-3 text-[13px] font-semibold hover:bg-[#162c49]"
+              buttonVariants({ variant: "outline", size: "xs" }),
+              "min-h-8 rounded-full bg-white px-3 text-[13px] font-semibold"
             )}
           >
-            집필실
+            공부방
           </Link>
         </div>
       </div>
@@ -170,14 +194,20 @@ export function GarageMobileHeader() {
       >
         <Link
           href="/"
+          className="shrink-0 inline-flex items-center min-h-9 rounded-full px-3.5 py-1.5 text-[13px] font-semibold bg-stone-100 text-stone-700 transition-colors"
+        >
+          아지트
+        </Link>
+        <Link
+          href="/studio"
           className={cn(
             "shrink-0 inline-flex items-center min-h-9 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
-            pathname === "/"
+            pathname === "/studio"
               ? "bg-[#1e3a5f] text-white"
               : "bg-stone-100 text-stone-700"
           )}
         >
-          홈
+          창고 홈
         </Link>
         {CATEGORIES.map((cat) => {
           const href = `/${cat.slug}`;

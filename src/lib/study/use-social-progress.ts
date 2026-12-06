@@ -1,0 +1,240 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+export interface CaseStepProgress {
+  guidelinesRead: boolean;
+  fieldCleared: boolean;
+  drillCleared: boolean;
+  bestSealScore: number;
+}
+
+export interface MockExamRecord {
+  date: string;
+  score: number;
+  total: number;
+}
+
+export interface SocialStudyProgress {
+  sealedCases: string[];
+  caseSteps: Record<string, CaseStepProgress>;
+  xp: number;
+  wrongQuestionIds: string[];
+  timelineBestScore: number;
+  mockExamHistory: MockExamRecord[];
+  checkedArchiveCards: string[];
+}
+
+export const DEFAULT_SOCIAL_PROGRESS: SocialStudyProgress = {
+  sealedCases: [],
+  caseSteps: {},
+  xp: 0,
+  wrongQuestionIds: [],
+  timelineBestScore: 0,
+  mockExamHistory: [],
+  checkedArchiveCards: [],
+};
+
+const STORAGE_KEY = "junovel_study_social_g5_2";
+const SUBJECT_KEY = "social-g5-2";
+
+export interface AgentRankInfo {
+  title: string;
+  minXp: number;
+  nextTitle: string | null;
+  nextMinXp: number | null;
+}
+
+const RANK_TABLE: Array<{ title: string; minXp: number }> = [
+  { title: "견습 탐사원", minXp: 0 },
+  { title: "현장 수습 요원", minXp: 120 },
+  { title: "사적 분석관", minXp: 280 },
+  { title: "특임 조사관", minXp: 480 },
+  { title: "수석 격리 요원", minXp: 700 },
+  { title: "분소 부국장", minXp: 950 },
+  { title: "한국사 이상현상 연구원장", minXp: 1200 },
+];
+
+export function getAgentRank(xp: number): AgentRankInfo {
+  let current = RANK_TABLE[0];
+  let next: { title: string; minXp: number } | null = RANK_TABLE[1] ?? null;
+
+  for (let i = 0; i < RANK_TABLE.length; i++) {
+    if (xp >= RANK_TABLE[i].minXp) {
+      current = RANK_TABLE[i];
+      next = RANK_TABLE[i + 1] ?? null;
+    }
+  }
+
+  return {
+    title: current.title,
+    minXp: current.minXp,
+    nextTitle: next ? next.title : null,
+    nextMinXp: next ? next.minXp : null,
+  };
+}
+
+function normalizeProgress(raw: unknown): SocialStudyProgress {
+  if (!raw || typeof raw !== "object") return DEFAULT_SOCIAL_PROGRESS;
+  const obj = raw as Partial<SocialStudyProgress>;
+  return {
+    sealedCases: Array.isArray(obj.sealedCases)
+      ? obj.sealedCases.filter((v): v is string => typeof v === "string")
+      : [],
+    caseSteps:
+      obj.caseSteps && typeof obj.caseSteps === "object" ? obj.caseSteps : {},
+    xp: typeof obj.xp === "number" && Number.isFinite(obj.xp) ? obj.xp : 0,
+    wrongQuestionIds: Array.isArray(obj.wrongQuestionIds)
+      ? obj.wrongQuestionIds.filter((v): v is string => typeof v === "string")
+      : [],
+    timelineBestScore:
+      typeof obj.timelineBestScore === "number" ? obj.timelineBestScore : 0,
+    mockExamHistory: Array.isArray(obj.mockExamHistory)
+      ? obj.mockExamHistory.slice(0, 20)
+      : [],
+    checkedArchiveCards: Array.isArray(obj.checkedArchiveCards)
+      ? obj.checkedArchiveCards.filter((v): v is string => typeof v === "string")
+      : [],
+  };
+}
+
+function mergeProgress(
+  local: SocialStudyProgress,
+  remote: SocialStudyProgress
+): SocialStudyProgress {
+  const sealedSet = new Set([...local.sealedCases, ...remote.sealedCases]);
+  const wrongSet = new Set([
+    ...local.wrongQuestionIds,
+    ...remote.wrongQuestionIds,
+  ]);
+  const archiveSet = new Set([
+    ...local.checkedArchiveCards,
+    ...remote.checkedArchiveCards,
+  ]);
+  const mergedCaseSteps: Record<string, CaseStepProgress> = {
+    ...remote.caseSteps,
+  };
+
+  for (const [id, step] of Object.entries(local.caseSteps)) {
+    const r = mergedCaseSteps[id];
+    if (!r) {
+      mergedCaseSteps[id] = step;
+    } else {
+      mergedCaseSteps[id] = {
+        guidelinesRead: r.guidelinesRead || step.guidelinesRead,
+        fieldCleared: r.fieldCleared || step.fieldCleared,
+        drillCleared: r.drillCleared || step.drillCleared,
+        bestSealScore: Math.max(r.bestSealScore, step.bestSealScore),
+      };
+    }
+  }
+
+  return {
+    sealedCases: Array.from(sealedSet),
+    caseSteps: mergedCaseSteps,
+    xp: Math.max(local.xp, remote.xp),
+    wrongQuestionIds: Array.from(wrongSet),
+    timelineBestScore: Math.max(
+      local.timelineBestScore,
+      remote.timelineBestScore
+    ),
+    mockExamHistory:
+      local.mockExamHistory.length >= remote.mockExamHistory.length
+        ? local.mockExamHistory
+        : remote.mockExamHistory,
+    checkedArchiveCards: Array.from(archiveSet),
+  };
+}
+
+export function useSocialProgress() {
+  const [progress, setProgress] = useState<SocialStudyProgress>(
+    DEFAULT_SOCIAL_PROGRESS
+  );
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    async function hydrate() {
+      let localData = DEFAULT_SOCIAL_PROGRESS;
+      try {
+        const stored = window.localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          localData = normalizeProgress(JSON.parse(stored));
+        }
+      } catch {
+        localData = DEFAULT_SOCIAL_PROGRESS;
+      }
+
+      if (active) {
+        setProgress(localData);
+      }
+
+      try {
+        const res = await fetch(
+          `/api/study/progress?subject=${encodeURIComponent(SUBJECT_KEY)}`,
+          { cache: "no-store" }
+        );
+        if (res.ok) {
+          const data = (await res.json()) as {
+            localOnly?: boolean;
+            progress?: unknown;
+          };
+          if (!data.localOnly && data.progress && active) {
+            const remoteData = normalizeProgress(data.progress);
+            const merged = mergeProgress(localData, remoteData);
+            setProgress(merged);
+            try {
+              window.localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+            } catch {
+              // ignore storage quota errors
+            }
+          }
+        }
+      } catch {
+        // Offline or local-dev mode keeps localStorage state
+      } finally {
+        if (active) setLoaded(true);
+      }
+    }
+
+    void hydrate();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const updateProgress = useCallback(
+    (updater: (prev: SocialStudyProgress) => SocialStudyProgress) => {
+      setProgress((prev) => {
+        const next = normalizeProgress(updater(prev));
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore storage quota errors
+        }
+        void fetch("/api/study/progress", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ subject: SUBJECT_KEY, progress: next }),
+        }).catch(() => {
+          // ignore offline sync errors
+        });
+        return next;
+      });
+    },
+    []
+  );
+
+  const resetProgress = useCallback(() => {
+    updateProgress(() => DEFAULT_SOCIAL_PROGRESS);
+  }, [updateProgress]);
+
+  return {
+    progress,
+    loaded,
+    rank: getAgentRank(progress.xp),
+    updateProgress,
+    resetProgress,
+  };
+}

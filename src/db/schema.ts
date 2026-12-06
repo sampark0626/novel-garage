@@ -1,4 +1,11 @@
-import { integer, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import {
+  integer,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
 export const novels = pgTable("novels", {
@@ -94,6 +101,23 @@ export const readLogs = pgTable("read_logs", {
   viewedAt: timestamp("viewed_at").notNull().defaultNow(),
 });
 
+export const studyProgress = pgTable(
+  "study_progress",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    subject: text("subject").notNull(),
+    progressJson: text("progress_json").notNull().default("{}"),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("study_progress_user_subject_idx").on(
+      table.userId,
+      table.subject
+    ),
+  ]
+);
+
 export type Novel = typeof novels.$inferSelect;
 export type NewNovel = typeof novels.$inferInsert;
 export type Entry = typeof entries.$inferSelect;
@@ -104,3 +128,4 @@ export type EpisodeRevision = typeof episodeRevisions.$inferSelect;
 export type NewEpisodeRevision = typeof episodeRevisions.$inferInsert;
 export type ReaderPledge = typeof readerPledges.$inferSelect;
 export type ReadLog = typeof readLogs.$inferSelect;
+export type StudyProgressRecord = typeof studyProgress.$inferSelect;

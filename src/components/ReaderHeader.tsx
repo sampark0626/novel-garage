@@ -49,7 +49,7 @@ export function ReaderHeader() {
               className="inline-flex items-center gap-1 rounded-lg px-2 sm:px-2.5 py-1.5 text-[13px] font-semibold text-stone-600 hover:bg-stone-100 hover:text-stone-900 transition-colors"
             >
               <Home className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">집필실 홈</span>
+              <span className="hidden sm:inline">아지트 홈</span>
               <span className="sm:hidden">홈</span>
             </Link>
           )}
