@@ -30,6 +30,14 @@ export interface MinionTentacleChain {
   baseAngle: number;
 }
 
+export type StandeeDirection = "front" | "back" | "side";
+
+export interface Hd2dDirectionalTextures {
+  front: THREE.Texture;
+  back?: THREE.Texture;
+  side?: THREE.Texture;
+}
+
 export interface Hd2dStandeeRig {
   group: THREE.Group;
   billboard: THREE.Group;
@@ -40,6 +48,8 @@ export interface Hd2dStandeeRig {
   baseHeight: number;
   role: "hero" | "senior" | "trapped" | "follower" | "minion";
   lanternLight?: THREE.PointLight;
+  textures: Hd2dDirectionalTextures;
+  currentDir: StandeeDirection;
 }
 
 export interface BuiltNode3D {
@@ -59,8 +69,36 @@ export interface BuiltNode3D {
 
 const _standeeWorldPos = new THREE.Vector3();
 
+function resolveStandeeOrientation(
+  charYaw: number,
+  worldPos: THREE.Vector3,
+  cameraPos: THREE.Vector3
+): { dir: StandeeDirection; flipX: number } {
+  const toCamX = cameraPos.x - worldPos.x;
+  const toCamZ = cameraPos.z - worldPos.z;
+  const len = Math.max(1e-4, Math.hypot(toCamX, toCamZ));
+  const cx = toCamX / len;
+  const cz = toCamZ / len;
+
+  const fwdX = Math.cos(charYaw);
+  const fwdZ = Math.sin(charYaw);
+  const frontDot = fwdX * cx + fwdZ * cz;
+
+  if (frontDot > 0.52) {
+    return { dir: "front", flipX: 1 };
+  }
+  if (frontDot < -0.52) {
+    return { dir: "back", flipX: 1 };
+  }
+
+  // Screen right in Three.js (+Y up): cross(camFwd(-cx,0,-cz), up(0,1,0)) = (cz, 0, -cx)
+  const rightDot = fwdX * cz + fwdZ * -cx;
+  return { dir: "side", flipX: rightDot >= 0 ? 1 : -1 };
+}
+
 export function buildHd2dStandee(opts: {
   texture: THREE.Texture;
+  directionalTextures?: Hd2dDirectionalTextures;
   width?: number;
   height?: number;
   role: "hero" | "senior" | "trapped" | "follower" | "minion";
@@ -68,11 +106,16 @@ export function buildHd2dStandee(opts: {
 }): Hd2dStandeeRig {
   const {
     texture,
+    directionalTextures,
     width = 1.65,
     height = 2.35,
     role,
     tintHex = 0xffffff,
   } = opts;
+  const textures: Hd2dDirectionalTextures = directionalTextures ?? {
+    front: texture,
+  };
+  const initialMap = textures.front ?? texture;
 
   const group = new THREE.Group();
   const shadowTex = createContactShadowTexture();
@@ -96,7 +139,7 @@ export function buildHd2dStandee(opts: {
   billboard.add(cardPivot);
 
   const mat = new THREE.MeshStandardMaterial({
-    map: texture,
+    map: initialMap,
     color: tintHex,
     transparent: true,
     alphaTest: 0.42,
@@ -109,7 +152,7 @@ export function buildHd2dStandee(opts: {
 
   const depthMat = new THREE.MeshDepthMaterial({
     depthPacking: THREE.RGBADepthPacking,
-    map: texture,
+    map: initialMap,
     alphaTest: 0.42,
   });
 
@@ -141,6 +184,8 @@ export function buildHd2dStandee(opts: {
     baseHeight: height,
     role,
     lanternLight,
+    textures,
+    currentDir: "front",
   };
 }
 
@@ -149,14 +194,51 @@ export function animateHd2dStandee(
   state: CharacterAnimState,
   tSec: number,
   facingSign: number,
-  cameraPos?: THREE.Vector3
+  cameraPos?: THREE.Vector3,
+  charYaw?: number
 ) {
+  rig.billboard.getWorldPosition(_standeeWorldPos);
   if (cameraPos) {
-    rig.billboard.getWorldPosition(_standeeWorldPos);
     rig.billboard.lookAt(cameraPos.x, _standeeWorldPos.y, cameraPos.z);
   }
 
-  const flipX = facingSign >= 0 ? 1 : -1;
+  let activeDir: StandeeDirection = "front";
+  let flipX = facingSign >= 0 ? 1 : -1;
+
+  if (
+    charYaw !== undefined &&
+    cameraPos &&
+    (rig.textures.back || rig.textures.side)
+  ) {
+    const resolved = resolveStandeeOrientation(
+      charYaw,
+      _standeeWorldPos,
+      cameraPos
+    );
+    activeDir = resolved.dir;
+    flipX = resolved.flipX;
+
+    if (activeDir !== rig.currentDir) {
+      const targetTex =
+        (activeDir === "back"
+          ? rig.textures.back
+          : activeDir === "side"
+            ? rig.textures.side
+            : rig.textures.front) ?? rig.textures.front;
+      const stdMat = rig.cardMesh.material as THREE.MeshStandardMaterial;
+      if (stdMat.map !== targetTex) {
+        stdMat.map = targetTex;
+        stdMat.needsUpdate = true;
+      }
+      if (rig.cardMesh.customDepthMaterial instanceof THREE.MeshDepthMaterial) {
+        if (rig.cardMesh.customDepthMaterial.map !== targetTex) {
+          rig.cardMesh.customDepthMaterial.map = targetTex;
+          rig.cardMesh.customDepthMaterial.needsUpdate = true;
+        }
+      }
+      rig.currentDir = activeDir;
+    }
+  }
   let bobY = 0;
   let tiltZ = 0;
   let scaleX = 1;
@@ -206,6 +288,8 @@ export function animateHd2dStandee(
   if (rig.lanternLight) {
     if (rig.role === "hero") {
       rig.lanternLight.intensity = 1.4 + Math.sin(tSec * 7.5) * 0.25;
+      rig.lanternLight.position.x =
+        activeDir === "side" ? flipX * rig.baseWidth * 0.28 : rig.baseWidth * 0.28;
     } else if (rig.role === "minion") {
       rig.lanternLight.intensity = 0.85 + Math.sin(tSec * 4.8) * 0.3;
     }

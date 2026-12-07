@@ -169,7 +169,7 @@ const CASE_TIME_OF_DAY: Record<
   { elevDeg: number; azimDeg: number; turbidity: number; rayleigh: number }
 > = {
   "case-01": { elevDeg: 22, azimDeg: 135, turbidity: 6, rayleigh: 1.6 },
-  "case-02": { elevDeg: 38, azimDeg: 110, turbidity: 4, rayleigh: 1.1 },
+  "case-02": { elevDeg: 24, azimDeg: 145, turbidity: 5.5, rayleigh: 1.45 },
   "case-03": { elevDeg: 7, azimDeg: 215, turbidity: 9, rayleigh: 2.6 },
   "case-04": { elevDeg: 32, azimDeg: 145, turbidity: 4.5, rayleigh: 1.3 },
   "case-05": { elevDeg: 16, azimDeg: 165, turbidity: 7, rayleigh: 1.9 },
@@ -255,6 +255,7 @@ export function ExpeditionField3D({
     x: number;
     z: number;
     yaw: number;
+    charYaw: number;
     pitch: number;
     moving: boolean;
     sprinting: boolean;
@@ -264,6 +265,7 @@ export function ExpeditionField3D({
     x: layout.spawn.x,
     z: layout.spawn.z,
     yaw: 0,
+    charYaw: 0,
     pitch: -0.05,
     moving: false,
     sprinting: false,
@@ -302,7 +304,6 @@ export function ExpeditionField3D({
     bossActive: true,
   });
   const activeInteractionNodeRef = useRef<NodeKind | null>(null);
-  const heroFacingRef = useRef(1);
   const hitStopRef = useRef(0);
   const bgmThemeLabel = useMemo(() => getBgmThemeLabel(caseFile.id), [caseFile.id]);
 
@@ -884,9 +885,9 @@ export function ExpeditionField3D({
       composer.addPass(new RenderPass(scene, camera));
       bloomPass = new UnrealBloomPass(
         new THREE.Vector2(960, 540),
-        0.26,
-        0.42,
-        1.15
+        0.19,
+        0.35,
+        1.32
       );
       composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
@@ -916,10 +917,20 @@ export function ExpeditionField3D({
 
     const heroTex = texLoader.load("/images/social/hd2d/hero_junseon.png");
     heroTex.colorSpace = THREE.SRGBColorSpace;
+    const heroBackTex = texLoader.load("/images/social/hd2d/hero_junseon_back.png");
+    heroBackTex.colorSpace = THREE.SRGBColorSpace;
+    const heroSideTex = texLoader.load("/images/social/hd2d/hero_junseon_side.png");
+    heroSideTex.colorSpace = THREE.SRGBColorSpace;
     const seniorTex = texLoader.load("/images/social/hd2d/senior_guide.png");
     seniorTex.colorSpace = THREE.SRGBColorSpace;
     const trappedTex = texLoader.load("/images/social/hd2d/trapped_npc.png");
     trappedTex.colorSpace = THREE.SRGBColorSpace;
+    const followerFrontTex = texLoader.load("/images/social/hd2d/follower_front.png");
+    followerFrontTex.colorSpace = THREE.SRGBColorSpace;
+    const followerBackTex = texLoader.load("/images/social/hd2d/follower_back.png");
+    followerBackTex.colorSpace = THREE.SRGBColorSpace;
+    const followerSideTex = texLoader.load("/images/social/hd2d/follower_side.png");
+    followerSideTex.colorSpace = THREE.SRGBColorSpace;
     const useClockworkMinion =
       theme.landmarkStyle === "tramway" ||
       theme.landmarkStyle === "harbor" ||
@@ -981,7 +992,7 @@ export function ExpeditionField3D({
     const dirLight = new THREE.DirectionalLight(0xfff7ed, 0.9);
     dirLight.position.set(22, 42, 24);
     dirLight.castShadow = true;
-    dirLight.shadow.mapSize.set(1536, 1536);
+    dirLight.shadow.mapSize.set(1024, 1024);
     dirLight.shadow.camera.left = -52;
     dirLight.shadow.camera.right = 52;
     dirLight.shadow.camera.top = 30;
@@ -1358,6 +1369,11 @@ export function ExpeditionField3D({
     // Articulated Player 3D Character + Followers
     const heroRig = buildHd2dStandee({
       texture: heroTex,
+      directionalTextures: {
+        front: heroTex,
+        back: heroBackTex,
+        side: heroSideTex,
+      },
       width: 1.65,
       height: 2.38,
       role: "hero",
@@ -1401,14 +1417,24 @@ export function ExpeditionField3D({
     });
 
     const follower1 = buildHd2dStandee({
-      texture: trappedTex,
+      texture: followerFrontTex,
+      directionalTextures: {
+        front: followerFrontTex,
+        back: followerBackTex,
+        side: followerSideTex,
+      },
       width: 1.42,
       height: 2.15,
       role: "follower",
-      tintHex: 0xe2e8f0,
+      tintHex: 0xf8fafc,
     });
     const follower2 = buildHd2dStandee({
-      texture: trappedTex,
+      texture: followerFrontTex,
+      directionalTextures: {
+        front: followerFrontTex,
+        back: followerBackTex,
+        side: followerSideTex,
+      },
       width: 1.42,
       height: 2.15,
       role: "follower",
@@ -1417,6 +1443,11 @@ export function ExpeditionField3D({
     follower1.group.visible = false;
     follower2.group.visible = false;
     scene.add(follower1.group, follower2.group);
+
+    const followerStates = [
+      { yaw: 0, spawned: false, rescuePos: layout.nodes.rescue1 },
+      { yaw: 0, spawned: false, rescuePos: layout.nodes.rescue2 },
+    ];
 
     // Diverse Interactive 3D Node Models (16 nodes: zero white cylinders!)
     const nodeBuiltMap = new Map<NodeKind, BuiltNode3D>();
@@ -1543,7 +1574,7 @@ export function ExpeditionField3D({
       const w = Math.max(260, container.clientWidth);
       const ch = container.clientHeight;
       const h = ch > 220 ? ch : Math.max(150, Math.round((w * 9) / 16));
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
       renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
       if (composer) {
@@ -1778,7 +1809,11 @@ export function ExpeditionField3D({
         if (d > 0.85) {
           vx = dx / d;
           vz = dz / d;
-          p.yaw = Math.atan2(vz, vx);
+          const targetAngle = Math.atan2(vz, vx);
+          let yawDiff = targetAngle - p.yaw;
+          while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+          while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+          p.yaw += yawDiff * Math.min(1, dt * 4.5);
         } else {
           const arrival = walkTargetRef.current.autoNode;
           walkTargetRef.current = null;
@@ -1827,16 +1862,25 @@ export function ExpeditionField3D({
         p.moving = false;
       }
 
-      // HD-2D Hero Standee Motion + Terrain Elevation
+      // HD-2D Hero Standee Motion + Terrain Elevation + 4-Way Directional Facing
       const heroY = getTerrainHeight(p.x, p.z);
       heroRig.group.position.set(p.x, heroY, p.z);
       if (vMag > 0.05) {
-        const camRightX = -Math.sin(p.yaw);
-        const camRightZ = Math.cos(p.yaw);
-        const sideDot = vx * camRightX + vz * camRightZ;
-        if (Math.abs(sideDot) > 0.15) {
-          heroFacingRef.current = sideDot >= 0 ? 1 : -1;
-        }
+        p.charYaw = Math.atan2(vz, vx);
+      } else if (
+        st.activeModal !== null &&
+        activeInteractionNodeRef.current &&
+        (st.activeModal.kind === "entryRitual" ||
+          st.activeModal.kind === "itemPedestal" ||
+          st.activeModal.kind === "quiz" ||
+          st.activeModal.kind === "portal")
+      ) {
+        const nodePos = layout.nodes[activeInteractionNodeRef.current];
+        const faceYaw = Math.atan2(nodePos.z - p.z, nodePos.x - p.x);
+        let fDiff = faceYaw - p.charYaw;
+        while (fDiff > Math.PI) fDiff -= Math.PI * 2;
+        while (fDiff < -Math.PI) fDiff += Math.PI * 2;
+        p.charYaw += fDiff * Math.min(1, dt * 10);
       }
 
       const heroAction = heroActionRef.current;
@@ -1853,8 +1897,9 @@ export function ExpeditionField3D({
         heroRig,
         heroAnim,
         tSec,
-        heroFacingRef.current,
-        camera.position
+        1,
+        camera.position,
+        p.charYaw
       );
 
       const isFirst = cameraViewRef.current === "first";
@@ -1878,18 +1923,27 @@ export function ExpeditionField3D({
         }
       });
 
-      // HD-2D Rescued Follower Standees
+      // HD-2D Rescued Follower Standees (calm directional sprites, spawned from rescue cage)
       const r1Ok = st.answers[st.rescueQ1.id] === st.rescueQ1.correctIndex;
       const r2Ok = st.answers[st.rescueQ2.id] === st.rescueQ2.correctIndex;
       [
-        { ok: r1Ok, rig: follower1, offset: 14 },
-        { ok: r2Ok, rig: follower2, offset: 28 },
-      ].forEach(({ ok, rig, offset }) => {
+        { ok: r1Ok, rig: follower1, offset: 14, idx: 0 },
+        { ok: r2Ok, rig: follower2, offset: 28, idx: 1 },
+      ].forEach(({ ok, rig, offset, idx }) => {
         rig.group.visible = ok;
         if (ok) {
+          const fState = followerStates[idx];
+          if (!fState.spawned) {
+            rig.group.position.set(
+              fState.rescuePos.x,
+              getTerrainHeight(fState.rescuePos.x, fState.rescuePos.z),
+              fState.rescuePos.z
+            );
+            fState.spawned = true;
+          }
           const tPt = trailRef.current[offset] ?? {
-            x: p.x - offset * 0.14,
-            z: p.z,
+            x: p.x - Math.cos(p.charYaw) * (1.6 + idx * 1.4),
+            z: p.z - Math.sin(p.charYaw) * (1.6 + idx * 1.4),
           };
           const fDx = tPt.x - rig.group.position.x;
           const fDz = tPt.z - rig.group.position.z;
@@ -1900,12 +1954,18 @@ export function ExpeditionField3D({
             rig.group.position.z
           );
           const fMoving = Math.hypot(fDx, fDz) > 0.08;
+          const desiredYaw = fMoving ? Math.atan2(fDz, fDx) : p.charYaw;
+          let fyDiff = desiredYaw - fState.yaw;
+          while (fyDiff > Math.PI) fyDiff -= Math.PI * 2;
+          while (fyDiff < -Math.PI) fyDiff += Math.PI * 2;
+          fState.yaw += fyDiff * Math.min(1, simDt * (fMoving ? 12 : 6));
           animateHd2dStandee(
             rig,
             fMoving ? (isSprint ? "sprint" : "walk") : "idle",
             tSec + offset * 0.1,
-            heroFacingRef.current,
-            camera.position
+            1,
+            camera.position,
+            fState.yaw
           );
         }
       });
@@ -2402,8 +2462,13 @@ export function ExpeditionField3D({
       muralTex.dispose();
       entityPortraitTex.dispose();
       heroTex.dispose();
+      heroBackTex.dispose();
+      heroSideTex.dispose();
       seniorTex.dispose();
       trappedTex.dispose();
+      followerFrontTex.dispose();
+      followerBackTex.dispose();
+      followerSideTex.dispose();
       minionTex.dispose();
       stoneTex.dispose();
       pathTex.dispose();
