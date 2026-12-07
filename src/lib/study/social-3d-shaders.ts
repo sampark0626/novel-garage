@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 
 export interface AnimatedShaderHandle {
   update: (timeSec: number) => void;
@@ -446,4 +447,129 @@ export function createFloatingWorldPopupSprite(
   const sprite = new THREE.Sprite(mat);
   sprite.scale.set(3.8, 0.95, 1);
   return sprite;
+}
+
+/**
+ * Volumetric Sunbeam / God-Ray cone shaft material descending across HD-2D courtyards.
+ */
+export function createGodRayMaterial(colorHex = 0xfffbeb): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uColor: { value: new THREE.Color(colorHex) },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+      void main() {
+        vUv = uv;
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vNormalView = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uColor;
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+
+      void main() {
+        float edge = pow(abs(dot(vNormalView, vViewDir)), 1.6);
+        float verticalFade = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.15, vUv.y);
+        float shimmer = 0.8 + 0.2 * sin(uTime * 1.4 + vUv.x * 8.0);
+        float alpha = edge * verticalFade * shimmer * 0.14;
+        gl_FragColor = vec4(uColor, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+}
+
+/**
+ * Glowing Zone 2 Boss Crimson Ink Shockwave Ring shader.
+ */
+export function createShockwaveRingMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uProgress: { value: 0 },
+      uColor: { value: new THREE.Color(0xef4444) },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uProgress;
+      uniform vec3 uColor;
+      varying vec2 vUv;
+
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        float ring = smoothstep(0.68, 0.88, r) * smoothstep(1.0, 0.9, r);
+        float fade = (1.0 - uProgress);
+        gl_FragColor = vec4(uColor * 1.6, ring * fade * 0.78);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+}
+
+/**
+ * Octopath-inspired HD-2D Tilt-Shift Depth Softness + Subtle Warm Vignette Post-Process Pass.
+ * Keeps the central 65% gameplay strip razor sharp while softly feathering top/bottom edges.
+ */
+export function createCinematicTiltShiftPass(): ShaderPass {
+  const shader = {
+    uniforms: {
+      tDiffuse: { value: null },
+      uVignette: { value: 0.28 },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D tDiffuse;
+      uniform float uVignette;
+      varying vec2 vUv;
+
+      void main() {
+        float distFromCenterY = abs(vUv.y - 0.48);
+        float blurAmount = smoothstep(0.24, 0.52, distFromCenterY) * 0.0028;
+
+        vec4 base = texture2D(tDiffuse, vUv);
+        vec4 s1 = texture2D(tDiffuse, vUv + vec2(blurAmount, blurAmount));
+        vec4 s2 = texture2D(tDiffuse, vUv + vec2(-blurAmount, blurAmount));
+        vec4 s3 = texture2D(tDiffuse, vUv + vec2(blurAmount, -blurAmount));
+        vec4 s4 = texture2D(tDiffuse, vUv + vec2(-blurAmount, -blurAmount));
+
+        vec4 col = mix(base, (base + s1 + s2 + s3 + s4) * 0.2, smoothstep(0.24, 0.52, distFromCenterY));
+
+        // Gentle atmospheric edge vignette
+        vec2 vigUv = (vUv - 0.5) * 1.45;
+        float vig = smoothstep(0.35, 1.15, dot(vigUv, vigUv));
+        col.rgb *= (1.0 - vig * uVignette);
+
+        gl_FragColor = col;
+      }
+    `,
+  };
+  return new ShaderPass(shader);
 }

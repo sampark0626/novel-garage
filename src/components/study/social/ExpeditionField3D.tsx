@@ -11,6 +11,9 @@ import {
   Flame,
   Footprints,
   LogOut,
+  Maximize2,
+  Minimize2,
+  Music,
   RotateCcw,
   RotateCw,
   ScrollText,
@@ -41,7 +44,8 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   animateArticulatedCharacter,
-  buildArticulatedCharacter,
+  animateHd2dStandee,
+  buildHd2dStandee,
   buildInteractiveNode3D,
   buildSiteEnvProp,
   type BuiltNode3D,
@@ -49,10 +53,13 @@ import {
 } from "@/lib/study/social-3d-entities";
 import {
   createAnimatedFlameMaterial,
+  createCinematicTiltShiftPass,
   createFloatingWorldPopupSprite,
+  createGodRayMaterial,
   createHexBarrierMaterial,
   createInstancedGrassField,
   createPortalVortexMaterial,
+  createShockwaveRingMaterial,
   createSoftParticleTexture,
   createStylizedWaterMaterial,
 } from "@/lib/study/social-3d-shaders";
@@ -66,12 +73,18 @@ import {
   BARRIER1_X,
   BARRIER2_X,
   getSiteWorldLayout,
+  getTerrainHeight,
   WORLD_MAX_X,
   WORLD_MAX_Z,
   WORLD_MIN_X,
   WORLD_MIN_Z,
   type NodeKind,
 } from "@/lib/study/social-3d-worlds";
+import {
+  getBgmThemeLabel,
+  SocialBgmController,
+  type BgmZone,
+} from "@/lib/study/social-bgm";
 import { getSiteMapTheme } from "@/lib/study/social-map-data";
 import {
   getEntitySpeaker,
@@ -110,6 +123,7 @@ interface ExpeditionField3DProps {
   onFinishRun: () => void;
   onUnlockFixedItem: (itemId: string) => void;
   onSwitchTo2D?: () => void;
+  onExitField?: () => void;
 }
 
 interface WorldNodeSpec {
@@ -212,11 +226,14 @@ export function ExpeditionField3D({
   onFinishRun,
   onUnlockFixedItem,
   onSwitchTo2D,
+  onExitField,
 }: ExpeditionField3DProps) {
   const layout = useMemo(() => getSiteWorldLayout(caseFile.id), [caseFile.id]);
   const [cameraView, setCameraView] = useState<"third" | "first">("third");
   const [sprintToggle, setSprintToggle] = useState(false);
   const [sfxEnabled, setSfxEnabled] = useState(true);
+  const [bgmEnabled, setBgmEnabled] = useState(true);
+  const [immersiveMode, setImmersiveMode] = useState(true);
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [drillJustDone, setDrillJustDone] = useState(false);
   const [webglFailed, setWebglFailed] = useState(false);
@@ -278,6 +295,59 @@ export function ExpeditionField3D({
     >
   >([]);
   const prevBarriersRef = useRef({ b1: false, b2: false });
+  const bgmRef = useRef<SocialBgmController | null>(null);
+  const bgmEnabledRef = useRef(true);
+  const lastBgmStateRef = useRef<{ zone: BgmZone; bossActive: boolean }>({
+    zone: 1,
+    bossActive: true,
+  });
+  const activeInteractionNodeRef = useRef<NodeKind | null>(null);
+  const heroFacingRef = useRef(1);
+  const hitStopRef = useRef(0);
+  const bgmThemeLabel = useMemo(() => getBgmThemeLabel(caseFile.id), [caseFile.id]);
+
+  useEffect(() => {
+    const ctrl = new SocialBgmController();
+    bgmRef.current = ctrl;
+    ctrl.start(caseFile.id);
+    ctrl.setEnabled(bgmEnabledRef.current);
+    return () => {
+      ctrl.stop();
+      bgmRef.current = null;
+    };
+  }, [caseFile.id]);
+
+  const toggleBgm = useCallback(() => {
+    setBgmEnabled((prev) => {
+      const next = !prev;
+      bgmEnabledRef.current = next;
+      if (bgmRef.current) {
+        if (next) {
+          bgmRef.current.start(caseFile.id);
+        }
+        bgmRef.current.setEnabled(next);
+      }
+      return next;
+    });
+  }, [caseFile.id]);
+
+  const toggleImmersiveMode = useCallback(() => {
+    setImmersiveMode((prev) => {
+      const next = !prev;
+      if (typeof document !== "undefined") {
+        try {
+          if (next && !document.fullscreenElement) {
+            document.documentElement.requestFullscreen?.().catch(() => {});
+          } else if (!next && document.fullscreenElement) {
+            document.exitFullscreen?.().catch(() => {});
+          }
+        } catch {
+          // Ignore browser fullscreen API refusal
+        }
+      }
+      return next;
+    });
+  }, []);
 
   const [, entityItem, rescueItem] = caseFile.fixedItems;
   const [entryItem] = caseFile.fixedItems;
@@ -529,6 +599,7 @@ export function ExpeditionField3D({
   const openNodeModal = useCallback(
     (nodeId: NodeKind) => {
       playSocialSfx("interact", sfxEnabled);
+      activeInteractionNodeRef.current = nodeId;
       switch (nodeId) {
         case "seniorBoard":
           setActiveModal({ kind: "seniorLog" });
@@ -677,6 +748,9 @@ export function ExpeditionField3D({
   // Keyboard listener (WASD/Arrows, Shift sprint, V perspective, Space interact)
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      if (bgmEnabledRef.current) {
+        bgmRef.current?.start(caseFile.id);
+      }
       const code = e.code;
       if (code === "Escape") {
         setActiveModal(null);
@@ -715,7 +789,7 @@ export function ExpeditionField3D({
         let best: WorldNodeSpec | null = null;
         let bestDist = 5.2;
         for (const n of nodes) {
-          if (!n.unlocked) continue;
+          if (!n.unlocked || n.completed) continue;
           const d = Math.hypot(n.x - p.x, n.z - p.z);
           if (d < bestDist) {
             bestDist = d;
@@ -743,7 +817,7 @@ export function ExpeditionField3D({
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [openNodeModal, toggleCameraView]);
+  }, [caseFile.id, openNodeModal, toggleCameraView]);
 
   // Three.js WebGL Engine Setup & Main Loop (96m x 48m expanded world)
   useEffect(() => {
@@ -803,6 +877,7 @@ export function ExpeditionField3D({
 
     let composer: EffectComposer | null = null;
     let bloomPass: UnrealBloomPass | null = null;
+    let tiltShiftPass: ReturnType<typeof createCinematicTiltShiftPass> | null = null;
     let fxaaPass: FXAAPass | null = null;
     try {
       composer = new EffectComposer(renderer);
@@ -815,15 +890,18 @@ export function ExpeditionField3D({
       );
       composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
+      tiltShiftPass = createCinematicTiltShiftPass();
+      composer.addPass(tiltShiftPass);
       fxaaPass = new FXAAPass();
       composer.addPass(fxaaPass);
     } catch {
       composer = null;
       bloomPass = null;
+      tiltShiftPass = null;
       fxaaPass = null;
     }
 
-    // Load Real Historic Site Photographs + Eerie Entity Portrait
+    // Load Real Historic Site Photographs + Eerie Entity Portrait + HD-2D Standee Cutouts
     const texLoader = new THREE.TextureLoader();
     const panoTex = texLoader.load(theme.sitePhotoSrc);
     panoTex.colorSpace = THREE.SRGBColorSpace;
@@ -835,6 +913,23 @@ export function ExpeditionField3D({
 
     const entityPortraitTex = texLoader.load(entityPortraitSrc);
     entityPortraitTex.colorSpace = THREE.SRGBColorSpace;
+
+    const heroTex = texLoader.load("/images/social/hd2d/hero_junseon.png");
+    heroTex.colorSpace = THREE.SRGBColorSpace;
+    const seniorTex = texLoader.load("/images/social/hd2d/senior_guide.png");
+    seniorTex.colorSpace = THREE.SRGBColorSpace;
+    const trappedTex = texLoader.load("/images/social/hd2d/trapped_npc.png");
+    trappedTex.colorSpace = THREE.SRGBColorSpace;
+    const useClockworkMinion =
+      theme.landmarkStyle === "tramway" ||
+      theme.landmarkStyle === "harbor" ||
+      theme.landmarkStyle === "memorial";
+    const minionTex = texLoader.load(
+      useClockworkMinion
+        ? "/images/social/hd2d/minion_clockwork.png"
+        : "/images/social/hd2d/minion_eerie.png"
+    );
+    minionTex.colorSpace = THREE.SRGBColorSpace;
 
     // 360-degree Real Site Photo Panorama Cylinder around 96x48 Courtyard
     const panoMesh = new THREE.Mesh(
@@ -934,6 +1029,33 @@ export function ExpeditionField3D({
       scene.add(strip);
     });
 
+    // Tiered Stone Terraces matching getTerrainHeight(x, z)
+    const terraceMat = new THREE.MeshStandardMaterial({
+      color: 0x57534e,
+      roughness: 0.78,
+      metalness: 0.08,
+    });
+    const bossDais = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.4, 5.2, 0.52, 24),
+      terraceMat
+    );
+    bossDais.position.set(0, 0.26, 0);
+    bossDais.receiveShadow = true;
+    bossDais.castShadow = true;
+    const altarTerrace = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.4, 3.0, 0.36, 16),
+      terraceMat
+    );
+    altarTerrace.position.set(layout.nodes.entryAltar.x, 0.18, layout.nodes.entryAltar.z);
+    altarTerrace.receiveShadow = true;
+    const eastTerrace = new THREE.Mesh(
+      new THREE.BoxGeometry(7.2, 0.36, 29.0),
+      terraceMat
+    );
+    eastTerrace.position.set(40.8, 0.18, 0);
+    eastTerrace.receiveShadow = true;
+    scene.add(bossDais, altarTerrace, eastTerrace);
+
     // Perimeter Walls + Side Walls enclosing 96m x 48m world
     const wallMat = new THREE.MeshStandardMaterial({
       map: wallTex.map,
@@ -1004,12 +1126,14 @@ export function ExpeditionField3D({
       });
     });
 
-    // GLSL Shaders + GPU Instanced Stylized Grass Field
+    // GLSL Shaders + GPU Instanced Stylized Grass Field + Volumetric God Rays + Crimson Boss Shockwaves
     const hexShieldMat = createHexBarrierMaterial(0xdc2626, 0xfbbf24, 0.56);
     const rescueCageMat = createHexBarrierMaterial(0x0ea5e9, 0x7dd3fc, 0.48);
     const portalVortexMat = createPortalVortexMaterial(0x38bdf8, 0x1e3a5f);
     const flameShaderMat = createAnimatedFlameMaterial();
     const waterShaderMat = createStylizedWaterMaterial();
+    const godRayMat = createGodRayMaterial(0xfffbeb);
+    const shockwaveMat = createShockwaveRingMaterial();
     const softParticleTex = createSoftParticleTexture(
       theme.particleKind === "ember" || theme.particleKind === "spark"
         ? "#fbbf24"
@@ -1017,6 +1141,26 @@ export function ExpeditionField3D({
     );
     const grassField = createInstancedGrassField(caseFile.id);
     scene.add(grassField.mesh);
+
+    [-32, -10, 10, 34].forEach((gx, gi) => {
+      const rayCone = new THREE.Mesh(
+        new THREE.ConeGeometry(3.8, 18, 16, 1, true),
+        godRayMat
+      );
+      rayCone.position.set(gx, 9.0, gi % 2 === 0 ? -4 : 3);
+      rayCone.rotation.z = 0.24;
+      rayCone.rotation.x = 0.1;
+      scene.add(rayCone);
+    });
+
+    const bossGroundY = getTerrainHeight(layout.bossPos.x, layout.bossPos.z);
+    const shockwaveMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(14, 14),
+      shockwaveMat
+    );
+    shockwaveMesh.rotation.x = -Math.PI / 2;
+    shockwaveMesh.position.set(layout.bossPos.x, bossGroundY + 0.08, layout.bossPos.z);
+    scene.add(shockwaveMesh);
 
     // Site-specific 3D Environmental Architecture & Landmarks (tramcar, pavilions, towers, etc.)
     layout.envProps.forEach((spec) => {
@@ -1212,14 +1356,17 @@ export function ExpeditionField3D({
     scene.add(bossGroup);
 
     // Articulated Player 3D Character + Followers
-    const heroRig = buildArticulatedCharacter({
-      coatColor: 0x1e3a5f,
-      accentColor: 0x9b2c2c,
-      hairColor: 0x1c1917,
+    const heroRig = buildHd2dStandee({
+      texture: heroTex,
+      width: 1.65,
+      height: 2.38,
       role: "hero",
-      hasCap: true,
     });
-    heroRig.group.position.set(layout.spawn.x, 0, layout.spawn.z);
+    heroRig.group.position.set(
+      layout.spawn.x,
+      getTerrainHeight(layout.spawn.x, layout.spawn.z),
+      layout.spawn.z
+    );
     scene.add(heroRig.group);
 
     const heroOrbs: THREE.Mesh[] = [
@@ -1253,15 +1400,19 @@ export function ExpeditionField3D({
       scene.add(orb);
     });
 
-    const follower1 = buildArticulatedCharacter({
-      coatColor: 0x1f513f,
-      accentColor: 0xfef3c7,
+    const follower1 = buildHd2dStandee({
+      texture: trappedTex,
+      width: 1.42,
+      height: 2.15,
       role: "follower",
+      tintHex: 0xe2e8f0,
     });
-    const follower2 = buildArticulatedCharacter({
-      coatColor: 0x0f766e,
-      accentColor: 0xfde68a,
+    const follower2 = buildHd2dStandee({
+      texture: trappedTex,
+      width: 1.42,
+      height: 2.15,
       role: "follower",
+      tintHex: 0xfef3c7,
     });
     follower1.group.visible = false;
     follower2.group.visible = false;
@@ -1295,8 +1446,11 @@ export function ExpeditionField3D({
         flameMat: flameShaderMat,
         portalMat: portalVortexMat,
         cageMat: rescueCageMat,
+        seniorTex,
+        trappedTex,
+        minionTex,
       });
-      built.group.position.set(pos.x, 0, pos.z);
+      built.group.position.set(pos.x, getTerrainHeight(pos.x, pos.z), pos.z);
       scene.add(built.group);
       nodeBuiltMap.set(nodeId, built);
       clickableMeshes.push(built.hitMesh);
@@ -1387,7 +1541,8 @@ export function ExpeditionField3D({
     function syncSize() {
       if (!container) return;
       const w = Math.max(260, container.clientWidth);
-      const h = Math.max(150, Math.round((w * 9) / 16));
+      const ch = container.clientHeight;
+      const h = ch > 220 ? ch : Math.max(150, Math.round((w * 9) / 16));
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
@@ -1420,6 +1575,9 @@ export function ExpeditionField3D({
     const pointerNdc = new THREE.Vector2();
 
     function onPointerDown(e: PointerEvent) {
+      if (bgmEnabledRef.current) {
+        bgmRef.current?.start(caseFile.id);
+      }
       if (latestRef.current.activeModal) return;
       dragState.down = true;
       dragState.startX = e.clientX;
@@ -1499,13 +1657,27 @@ export function ExpeditionField3D({
       const tSec = now / 1000;
       const st = latestRef.current;
 
-      // Step Custom GLSL Shaders + GPU Wind Grass
+      if (hitStopRef.current > 0) {
+        hitStopRef.current = Math.max(0, hitStopRef.current - dt);
+      }
+      const simDt = hitStopRef.current > 0 ? dt * 0.08 : dt;
+
+      // Step Custom GLSL Shaders + God Rays + Boss Crimson Shockwaves + GPU Wind Grass
       hexShieldMat.uniforms.uTime.value = tSec;
       rescueCageMat.uniforms.uTime.value = tSec;
       portalVortexMat.uniforms.uTime.value = tSec;
       flameShaderMat.uniforms.uTime.value = tSec;
       waterShaderMat.uniforms.uTime.value = tSec;
+      godRayMat.uniforms.uTime.value = tSec;
       grassField.material.uniforms.uTime.value = tSec;
+
+      shockwaveMesh.visible = !st.barrier2Open;
+      if (shockwaveMesh.visible) {
+        const shockP = (tSec * 0.42) % 1;
+        shockwaveMat.uniforms.uProgress.value = shockP;
+        const sc = 0.25 + shockP * 1.45;
+        shockwaveMesh.scale.set(sc, sc, 1);
+      }
 
       if (st.barrier1Open && !prevBarriersRef.current.b1) {
         prevBarriersRef.current.b1 = true;
@@ -1556,6 +1728,15 @@ export function ExpeditionField3D({
       barrier2Mesh.visible = !st.barrier2Open;
 
       const p = playerStateRef.current;
+      const curZone: BgmZone = p.x < BARRIER1_X ? 1 : p.x < BARRIER2_X ? 2 : 3;
+      const bossAlive = !st.barrier2Open;
+      if (
+        lastBgmStateRef.current.zone !== curZone ||
+        lastBgmStateRef.current.bossActive !== bossAlive
+      ) {
+        lastBgmStateRef.current = { zone: curZone, bossActive: bossAlive };
+        bgmRef.current?.setZoneState(curZone, bossAlive);
+      }
       let moveFwd = 0;
       let moveStrafe = 0;
       let turnDelta = 0;
@@ -1646,9 +1827,17 @@ export function ExpeditionField3D({
         p.moving = false;
       }
 
-      // Articulated Hero Motion
-      heroRig.group.position.set(p.x, 0, p.z);
-      heroRig.group.rotation.y = Math.PI / 2 - p.yaw;
+      // HD-2D Hero Standee Motion + Terrain Elevation
+      const heroY = getTerrainHeight(p.x, p.z);
+      heroRig.group.position.set(p.x, heroY, p.z);
+      if (vMag > 0.05) {
+        const camRightX = -Math.sin(p.yaw);
+        const camRightZ = Math.cos(p.yaw);
+        const sideDot = vx * camRightX + vz * camRightZ;
+        if (Math.abs(sideDot) > 0.15) {
+          heroFacingRef.current = sideDot >= 0 ? 1 : -1;
+        }
+      }
 
       const heroAction = heroActionRef.current;
       const actionActive = heroAction.kind !== "none" && now < heroAction.until;
@@ -1660,7 +1849,13 @@ export function ExpeditionField3D({
               ? "sprint"
               : "walk"
             : "idle";
-      animateArticulatedCharacter(heroRig, heroAnim, tSec);
+      animateHd2dStandee(
+        heroRig,
+        heroAnim,
+        tSec,
+        heroFacingRef.current,
+        camera.position
+      );
 
       const isFirst = cameraViewRef.current === "first";
       heroRig.group.visible = !isFirst;
@@ -1676,14 +1871,14 @@ export function ExpeditionField3D({
           const ang = tSec * 2.2 + (idx * Math.PI * 2) / Math.max(1, st.ownedItemsCount);
           orb.position.set(
             p.x + Math.cos(ang) * 1.25,
-            1.75 + Math.sin(tSec * 3 + idx) * 0.16,
+            heroY + 1.75 + Math.sin(tSec * 3 + idx) * 0.16,
             p.z + Math.sin(ang) * 1.25
           );
-          orb.rotation.y += dt * 2.5;
+          orb.rotation.y += simDt * 2.5;
         }
       });
 
-      // Articulated Rescued Follower NPCs
+      // HD-2D Rescued Follower Standees
       const r1Ok = st.answers[st.rescueQ1.id] === st.rescueQ1.correctIndex;
       const r2Ok = st.answers[st.rescueQ2.id] === st.rescueQ2.correctIndex;
       [
@@ -1698,16 +1893,19 @@ export function ExpeditionField3D({
           };
           const fDx = tPt.x - rig.group.position.x;
           const fDz = tPt.z - rig.group.position.z;
-          rig.group.position.x += fDx * Math.min(1, dt * 8);
-          rig.group.position.z += fDz * Math.min(1, dt * 8);
+          rig.group.position.x += fDx * Math.min(1, simDt * 8);
+          rig.group.position.z += fDz * Math.min(1, simDt * 8);
+          rig.group.position.y = getTerrainHeight(
+            rig.group.position.x,
+            rig.group.position.z
+          );
           const fMoving = Math.hypot(fDx, fDz) > 0.08;
-          if (fMoving) {
-            rig.group.rotation.y = Math.atan2(fDx, fDz);
-          }
-          animateArticulatedCharacter(
+          animateHd2dStandee(
             rig,
             fMoving ? (isSprint ? "sprint" : "walk") : "idle",
-            tSec + offset * 0.1
+            tSec + offset * 0.1,
+            heroFacingRef.current,
+            camera.position
           );
         }
       });
@@ -1784,9 +1982,21 @@ export function ExpeditionField3D({
             : true;
 
         if (built.cageMesh) {
-          built.cageMesh.rotation.y += dt * 1.1;
+          built.cageMesh.rotation.y += simDt * 1.1;
         }
-        if (built.npcRig) {
+        if (built.npcStandee) {
+          animateHd2dStandee(
+            built.npcStandee,
+            spec.id === "seniorBoard"
+              ? "guide"
+              : spec.id.startsWith("rescue")
+                ? "help"
+                : "idle",
+            tSec + spec.x * 0.1,
+            1,
+            camera.position
+          );
+        } else if (built.npcRig) {
           animateArticulatedCharacter(
             built.npcRig,
             spec.id === "seniorBoard" ? "guide" : "help",
@@ -1991,7 +2201,8 @@ export function ExpeditionField3D({
         );
         if (b.progress >= 1) {
           playSocialSfx("bossHit", st.sfxEnabled);
-          shakeRef.current = 0.28;
+          shakeRef.current = 0.32;
+          hitStopRef.current = 0.08;
           fxQueueRef.current.push({
             kind: "burst",
             x: b.tx,
@@ -2051,25 +2262,49 @@ export function ExpeditionField3D({
         shakeRef.current = Math.max(0, shakeRef.current - dt * 1.4);
       }
 
-      if (isFirst) {
-        camera.position.set(p.x + shakeX, 1.82 + shakeY, p.z);
+      const dockActive =
+        st.activeModal !== null &&
+        (st.activeModal.kind === "entryRitual" ||
+          st.activeModal.kind === "itemPedestal" ||
+          st.activeModal.kind === "quiz" ||
+          st.activeModal.kind === "portal");
+
+      if (dockActive && activeInteractionNodeRef.current) {
+        const nodePos = layout.nodes[activeInteractionNodeRef.current];
+        const midX = (p.x + nodePos.x) * 0.5;
+        const midZ = (p.z + nodePos.z) * 0.5;
+        const midY = getTerrainHeight(midX, midZ);
+        const dx = nodePos.x - p.x;
+        const dz = nodePos.z - p.z;
+        const dLen = Math.max(1.2, Math.hypot(dx, dz));
+        const perpX = -dz / dLen;
+        const perpZ = dx / dLen;
+        const camDest = new THREE.Vector3(
+          midX + perpX * 6.2 - (dx / dLen) * 2.1 + shakeX,
+          midY + 3.0 + shakeY,
+          midZ + perpZ * 6.2 - (dz / dLen) * 2.1
+        );
+        camera.position.lerp(camDest, Math.min(1, dt * 6));
+        camera.lookAt(midX, midY + 0.52, midZ);
+      } else if (isFirst) {
+        camera.position.set(p.x + shakeX, heroY + 1.82 + shakeY, p.z);
         const lookDist = 12;
         const cp = Math.cos(p.pitch);
         const sp = Math.sin(p.pitch);
         camera.lookAt(
           p.x + fx * cp * lookDist,
-          1.82 + sp * lookDist,
+          heroY + 1.82 + sp * lookDist,
           p.z + fz * cp * lookDist
         );
       } else {
         const targetCamX = p.x - fx * 9.5 + shakeX;
-        const targetCamY = 5.4 - p.pitch * 3.2 + shakeY;
+        const targetCamY = heroY + 5.4 - p.pitch * 3.2 + shakeY;
         const targetCamZ = p.z - fz * 9.5;
         camera.position.lerp(
           new THREE.Vector3(targetCamX, targetCamY, targetCamZ),
           Math.min(1, dt * 8)
         );
-        camera.lookAt(p.x + fx * 2.8, 1.45, p.z + fz * 2.8);
+        camera.lookAt(p.x + fx * 2.8, heroY + 1.45, p.z + fz * 2.8);
       }
 
       if (composer) {
@@ -2151,6 +2386,7 @@ export function ExpeditionField3D({
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       composer?.dispose();
+      tiltShiftPass?.dispose();
       sky.material.dispose();
       sky.geometry.dispose();
       hexShieldMat.dispose();
@@ -2158,11 +2394,17 @@ export function ExpeditionField3D({
       portalVortexMat.dispose();
       flameShaderMat.dispose();
       waterShaderMat.dispose();
+      godRayMat.dispose();
+      shockwaveMat.dispose();
       softParticleTex.dispose();
       grassField.dispose();
       panoTex.dispose();
       muralTex.dispose();
       entityPortraitTex.dispose();
+      heroTex.dispose();
+      seniorTex.dispose();
+      trappedTex.dispose();
+      minionTex.dispose();
       stoneTex.dispose();
       pathTex.dispose();
       wallTex.dispose();
@@ -2194,7 +2436,7 @@ export function ExpeditionField3D({
     let nearest: WorldNodeSpec | null = null;
     let bestD = 5.4;
     for (const n of worldNodes) {
-      if (!n.unlocked) continue;
+      if (!n.unlocked || n.completed) continue;
       const d = Math.hypot(n.x - p.x, n.z - p.z);
       if (d < bestD) {
         bestD = d;
@@ -2460,6 +2702,13 @@ export function ExpeditionField3D({
             : "관문을 여는 열쇠 문제야. 차근차근 풀고 결계를 통과하자!");
   }
 
+  const isBottomDockModal =
+    activeModal !== null &&
+    (activeModal.kind === "entryRitual" ||
+      activeModal.kind === "itemPedestal" ||
+      activeModal.kind === "quiz" ||
+      activeModal.kind === "portal");
+
   if (webglFailed) {
     return (
       <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center space-y-3">
@@ -2483,31 +2732,61 @@ export function ExpeditionField3D({
   }
 
   return (
-    <section className="w-full min-w-0 max-w-full space-y-4 overflow-x-hidden">
+    <section
+      className={cn(
+        immersiveMode
+          ? "fixed inset-0 z-50 w-screen h-[100dvh] overflow-hidden bg-slate-950 flex flex-col"
+          : "w-full min-w-0 max-w-full space-y-4 overflow-x-hidden"
+      )}
+    >
       {/* Top In-Game 3D HUD Bar */}
-      <div className="w-full min-w-0 rounded-2xl border border-stone-200 bg-white p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#1e3a5f] px-3 py-1.5 text-[13px] font-bold text-white">
+      <div
+        className={cn(
+          "w-full min-w-0 flex flex-wrap items-center justify-between gap-2.5",
+          immersiveMode
+            ? "shrink-0 bg-slate-950/85 backdrop-blur-md border-b border-white/15 px-3 py-2 text-white z-20"
+            : "rounded-2xl border border-stone-200 bg-white p-3.5 sm:p-4"
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-bold",
+              immersiveMode
+                ? "bg-amber-400/20 border border-amber-400/40 text-amber-200"
+                : "bg-[#1e3a5f] text-white text-[13px] px-3 py-1.5"
+            )}
+          >
             <Compass className="h-3.5 w-3.5" />
             <span>현재 목표</span>
           </span>
-          <p className="text-[14px] font-semibold text-stone-900 [word-break:keep-all]">
+          <p
+            className={cn(
+              "text-[13px] sm:text-[14px] font-semibold [word-break:keep-all]",
+              immersiveMode ? "text-slate-100" : "text-stone-900"
+            )}
+          >
             {currentObjectiveText}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-[13px] font-bold tabular-nums">
+        <div className="flex flex-wrap items-center gap-1.5 text-[12px] sm:text-[13px] font-bold tabular-nums">
           <button
             type="button"
             onClick={toggleCameraView}
-            className="inline-flex items-center gap-1.5 rounded-lg border-2 border-[#1e3a5f] bg-[#f5f8fb] px-3 py-1 text-[#1e3a5f] hover:bg-[#1e3a5f] hover:text-white transition-colors"
+            className={cn(
+              "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 transition-colors",
+              immersiveMode
+                ? "border-sky-400/40 bg-slate-900/80 text-sky-200 hover:bg-sky-500/20"
+                : "border-2 border-[#1e3a5f] bg-[#f5f8fb] text-[#1e3a5f] hover:bg-[#1e3a5f] hover:text-white"
+            )}
           >
             {cameraView === "first" ? (
               <Eye className="h-3.5 w-3.5" />
             ) : (
               <User className="h-3.5 w-3.5" />
             )}
-            <span>{cameraView === "first" ? "1인칭 시점 (V)" : "3인칭 시점 (V)"}</span>
+            <span>{cameraView === "first" ? "1인칭 (V)" : "3인칭 (V)"}</span>
           </button>
 
           <button
@@ -2516,57 +2795,132 @@ export function ExpeditionField3D({
             className={cn(
               "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 transition-colors",
               sprintToggle
-                ? "border-amber-500 bg-amber-100 text-amber-950"
-                : "border-stone-200 bg-white text-stone-700 hover:border-[#1e3a5f]"
+                ? "border-amber-400 bg-amber-400/20 text-amber-200"
+                : immersiveMode
+                  ? "border-white/20 bg-slate-900/70 text-slate-200 hover:border-white/40"
+                  : "border-stone-200 bg-white text-stone-700 hover:border-[#1e3a5f]"
             )}
           >
             <Footprints className="h-3.5 w-3.5" />
-            <span>{sprintToggle ? "달리기 ON" : "달리기 (Shift)"}</span>
+            <span>{sprintToggle ? "달리기 ON" : "달리기"}</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenTextbookDrawer}
-            className="inline-flex items-center gap-1 rounded-lg border border-teal-300 bg-teal-50 px-2.5 py-1 text-teal-900 hover:bg-teal-100 transition-colors"
+            className={cn(
+              "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 transition-colors",
+              immersiveMode
+                ? "border-teal-400/40 bg-teal-950/60 text-teal-200 hover:bg-teal-900/60"
+                : "border-teal-300 bg-teal-50 text-teal-900 hover:bg-teal-100"
+            )}
           >
             <FileSearch className="h-3.5 w-3.5" />
             <span>교과서 돋보기 ({inspectedClueIds.length}/4)</span>
           </button>
 
           {combo >= 2 && (
-            <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 border border-amber-300 px-2.5 py-1 text-amber-900">
-              <Flame className="h-3.5 w-3.5 text-amber-700" />
-              <span>{combo}연속 콤보</span>
+            <span className="inline-flex items-center gap-1 rounded-lg bg-amber-400/20 border border-amber-400/40 px-2 py-1 text-amber-200">
+              <Flame className="h-3.5 w-3.5 text-amber-300" />
+              <span>{combo}콤보</span>
             </span>
           )}
-          <span className="rounded-lg border border-stone-200 bg-[#f7f7f5] px-2.5 py-1 text-stone-800">
+          <span
+            className={cn(
+              "rounded-lg border px-2.5 py-1",
+              immersiveMode
+                ? "border-white/15 bg-slate-900/70 text-slate-200"
+                : "border-stone-200 bg-[#f7f7f5] text-stone-800"
+            )}
+          >
             정답 {runScore}/{bundle.allSix.length} · 구조 {rescuedThisRun}명
           </span>
           <button
             type="button"
             onClick={() => setActiveModal({ kind: "seniorLog" })}
-            className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-stone-800 hover:border-[#1e3a5f] transition-colors"
+            className={cn(
+              "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 transition-colors",
+              immersiveMode
+                ? "border-white/20 bg-slate-900/70 text-slate-100 hover:border-amber-300/60"
+                : "border-stone-200 bg-white text-stone-800 hover:border-[#1e3a5f]"
+            )}
           >
-            <ScrollText className="h-3.5 w-3.5 text-[#1e3a5f]" />
+            <ScrollText className="h-3.5 w-3.5" />
             <span>선배 일지</span>
+          </button>
+          <button
+            type="button"
+            title={`배경음악 테마: ${bgmThemeLabel}`}
+            aria-label={bgmEnabled ? "BGM 끄기" : "BGM 켜기"}
+            onClick={toggleBgm}
+            className={cn(
+              "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 transition-colors",
+              bgmEnabled
+                ? immersiveMode
+                  ? "border-amber-400/45 bg-amber-500/20 text-amber-200"
+                  : "border-amber-400 bg-amber-50 text-amber-900"
+                : immersiveMode
+                  ? "border-white/15 bg-slate-900/60 text-slate-400"
+                  : "border-stone-200 bg-white text-stone-400"
+            )}
+          >
+            <Music className="h-3.5 w-3.5" />
+            <span>{bgmEnabled ? "BGM" : "BGM OFF"}</span>
           </button>
           <button
             type="button"
             aria-label={sfxEnabled ? "효과음 끄기" : "효과음 켜기"}
             onClick={() => setSfxEnabled((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-stone-700 hover:border-[#1e3a5f] transition-colors"
+            className={cn(
+              "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 transition-colors",
+              immersiveMode
+                ? "border-white/15 bg-slate-900/70 text-slate-200 hover:border-white/35"
+                : "border-stone-200 bg-white text-stone-700 hover:border-[#1e3a5f]"
+            )}
           >
             {sfxEnabled ? (
-              <Volume2 className="h-3.5 w-3.5 text-emerald-700" />
+              <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
             ) : (
               <VolumeX className="h-3.5 w-3.5 text-stone-400" />
             )}
             <span>{sfxEnabled ? "효과음" : "무음"}</span>
           </button>
+          <button
+            type="button"
+            onClick={toggleImmersiveMode}
+            className={cn(
+              "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 transition-colors",
+              immersiveMode
+                ? "border-white/25 bg-slate-800/80 text-white hover:bg-slate-700"
+                : "border-stone-200 bg-white text-stone-700 hover:border-[#1e3a5f]"
+            )}
+          >
+            {immersiveMode ? (
+              <Minimize2 className="h-3.5 w-3.5" />
+            ) : (
+              <Maximize2 className="h-3.5 w-3.5" />
+            )}
+            <span>{immersiveMode ? "창모드" : "전체화면"}</span>
+          </button>
+          {onExitField && (
+            <button
+              type="button"
+              onClick={onExitField}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 transition-colors",
+                immersiveMode
+                  ? "border-rose-400/40 bg-rose-950/60 text-rose-200 hover:bg-rose-900/70"
+                  : "border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100"
+              )}
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>현장 나가기</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {exitAttemptWarning && !exitRitualDone && (
+      {!immersiveMode && exitAttemptWarning && !exitRitualDone && (
         <div className="rounded-xl border-2 border-[#9b2c2c] bg-[#fdf3f3] px-4 py-3 text-[13px] font-bold text-[#9b2c2c] flex items-center justify-between gap-3">
           <span>
             경고! 함정 출구입니다! [선배 일지]의 탈출 수칙을 다시 확인하고 다른 출구 포털로 가세요
@@ -2584,13 +2938,32 @@ export function ExpeditionField3D({
       {/* Main 3D WebGL Viewport + Enlarged Radar + First-Person Crosshair */}
       <div
         ref={containerRef}
-        className="relative w-full min-w-0 max-w-full aspect-[16/9] rounded-2xl border-2 border-[#1e3a5f]/35 bg-[#dbe4ee] overflow-hidden shadow-sm"
+        className={cn(
+          immersiveMode
+            ? "relative flex-1 w-full min-h-0 overflow-hidden bg-slate-950"
+            : "relative w-full min-w-0 max-w-full aspect-[16/9] rounded-2xl border-2 border-[#1e3a5f]/35 bg-[#dbe4ee] overflow-hidden shadow-sm"
+        )}
       >
         <canvas
           ref={canvasRef}
           style={{ width: "100%", height: "100%" }}
           className="block w-full h-full cursor-grab active:cursor-grabbing select-none touch-none"
         />
+
+        {immersiveMode && exitAttemptWarning && !exitRitualDone && (
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-xl rounded-xl border-2 border-rose-400/70 bg-rose-950/90 backdrop-blur-md px-4 py-2.5 text-[13px] font-bold text-rose-100 flex items-center justify-between gap-3 shadow-lg">
+            <span>
+              함정 출구! [선배 일지]의 탈출 수칙을 확인하고 다른 출구 포털로 가세요
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveModal({ kind: "seniorLog" })}
+              className="shrink-0 rounded-lg bg-rose-700 px-3 py-1 text-[12px] font-bold text-white"
+            >
+              일지 보기
+            </button>
+          </div>
+        )}
 
         {/* Enlarged 196 x 104 Mini-Radar Overlay */}
         <div className="pointer-events-none absolute top-2.5 right-2.5 rounded-lg border border-white/30 overflow-hidden shadow-md">
@@ -2614,25 +2987,30 @@ export function ExpeditionField3D({
 
         {/* Quick View Hint Pill Top Left */}
         <div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-col gap-1">
-          <div className="rounded-lg bg-stone-950/70 px-2.5 py-1 text-[13px] font-semibold text-white">
+          <div className="rounded-lg bg-stone-950/75 px-2.5 py-1 text-[12px] sm:text-[13px] font-semibold text-white">
             {cameraView === "first"
-              ? "1인칭 시점 · 96x48m 광역 탐험"
-              : "3인칭 추적 · 96x48m 광역 탐험"}
+              ? "1인칭 시점 · HD-2D 96x48m"
+              : "3인칭 HD-2D · 96x48m 광역 탐험"}
           </div>
-          <div className="rounded-lg bg-stone-950/60 px-2.5 py-0.5 text-[12px] font-medium text-amber-200 hidden sm:block">
-            {theme.sitePhotoLabel} · PBR + Bloom 3D
+          <div className="rounded-lg bg-stone-950/65 px-2.5 py-0.5 text-[12px] font-medium text-amber-200 hidden sm:block">
+            {theme.sitePhotoLabel} · {bgmThemeLabel}
           </div>
         </div>
 
         {exitRitualDone && !activeModal && (
-          <div className="absolute bottom-3 right-3 left-3 sm:left-auto rounded-xl border-2 border-emerald-500 bg-white/95 backdrop-blur-sm p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-md">
-            <span className="text-[13px] font-bold text-emerald-900">
+          <div
+            className={cn(
+              "absolute right-3 left-3 sm:left-auto z-25 rounded-xl border-2 border-emerald-400 bg-slate-950/90 backdrop-blur-md p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-lg text-white",
+              immersiveMode ? "bottom-32" : "bottom-3"
+            )}
+          >
+            <span className="text-[13px] font-bold text-emerald-200">
               탈출 절차 확인 완료! 구출한 사람들과 귀환하세요
             </span>
             <Button
               type="button"
               onClick={onFinishRun}
-              className="h-10 rounded-xl bg-emerald-800 text-white px-4 font-bold hover:bg-emerald-900"
+              className="h-10 rounded-xl bg-emerald-700 text-white px-4 font-bold hover:bg-emerald-600"
             >
               <ShieldCheck className="h-4 w-4" />
               <span>[{rescueItem.name}] 획득 · 내 탐사일지 작성</span>
@@ -2640,7 +3018,163 @@ export function ExpeditionField3D({
           </div>
         )}
 
-        {/* Interactive Overlay Modal */}
+        {/* Immersive Floating Bottom HUD Bar when no modal/dock is open */}
+        {immersiveMode && !activeModal && (
+          <div className="pointer-events-none absolute bottom-2.5 inset-x-2.5 sm:inset-x-4 z-20 flex flex-col gap-2">
+            <div className="pointer-events-auto max-w-4xl mx-auto w-full">
+              <RpgDialogueBox
+                speaker={fieldChatter.speaker}
+                text={fieldChatter.text}
+                side={fieldChatter.side}
+                variant="dark"
+                compact
+                actionLabel={exitRitualDone ? undefined : "선배 일지 열기"}
+                onAction={
+                  exitRitualDone
+                    ? undefined
+                    : () => setActiveModal({ kind: "seniorLog" })
+                }
+              />
+            </div>
+
+            <div className="pointer-events-auto max-w-6xl mx-auto w-full rounded-2xl border border-white/15 bg-slate-950/78 backdrop-blur-md px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-white">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className="grid grid-cols-3 gap-1 w-[108px]"
+                  aria-label="3D 방향 및 시점 조작 패드"
+                >
+                  <div />
+                  <button
+                    type="button"
+                    aria-label="앞으로 이동"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      handleDpadPress(1, 0);
+                    }}
+                    onPointerUp={handleDpadRelease}
+                    onPointerLeave={handleDpadRelease}
+                    onPointerCancel={handleDpadRelease}
+                    className="h-8 rounded-lg border border-white/20 bg-slate-800/80 hover:bg-slate-700 active:bg-amber-500 active:text-slate-950 flex items-center justify-center touch-none select-none"
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  </button>
+                  <div />
+                  <button
+                    type="button"
+                    aria-label="시점 왼쪽 회전"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      handleDpadPress(0, -1);
+                    }}
+                    onPointerUp={handleDpadRelease}
+                    onPointerLeave={handleDpadRelease}
+                    onPointerCancel={handleDpadRelease}
+                    className="h-8 rounded-lg border border-white/20 bg-slate-800/80 hover:bg-slate-700 active:bg-amber-500 active:text-slate-950 flex items-center justify-center touch-none select-none"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="뒤로 이동"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      handleDpadPress(-1, 0);
+                    }}
+                    onPointerUp={handleDpadRelease}
+                    onPointerLeave={handleDpadRelease}
+                    onPointerCancel={handleDpadRelease}
+                    className="h-8 rounded-lg border border-white/20 bg-slate-800/80 hover:bg-slate-700 active:bg-amber-500 active:text-slate-950 flex items-center justify-center touch-none select-none"
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="시점 오른쪽 회전"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      handleDpadPress(0, 1);
+                    }}
+                    onPointerUp={handleDpadRelease}
+                    onPointerLeave={handleDpadRelease}
+                    onPointerCancel={handleDpadRelease}
+                    className="h-8 rounded-lg border border-white/20 bg-slate-800/80 hover:bg-slate-700 active:bg-amber-500 active:text-slate-950 flex items-center justify-center touch-none select-none"
+                  >
+                    <RotateCw className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <div className="hidden md:flex flex-wrap items-center gap-1.5 text-[12px] font-semibold">
+                  <span
+                    className={cn(
+                      "rounded-lg border px-2 py-1 tabular-nums",
+                      barrier1Open
+                        ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
+                        : "border-white/15 bg-slate-900/70 text-slate-300"
+                    )}
+                  >
+                    1구역{" "}
+                    {barrier1Open
+                      ? "통과"
+                      : `${entryRitualDone ? 1 : 0}/1 + ${bundle.entry.filter((q) => answers[q.id] !== undefined).length}/2`}
+                  </span>
+                  <span
+                    className={cn(
+                      "rounded-lg border px-2 py-1 tabular-nums",
+                      barrier2Open
+                        ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
+                        : "border-white/15 bg-slate-900/70 text-slate-300"
+                    )}
+                  >
+                    2구역{" "}
+                    {barrier2Open
+                      ? "격리"
+                      : `${bundle.entity.filter((q) => answers[q.id] !== undefined).length}/2 + ${drillDone || drillJustDone ? "1/1" : "0/1"}`}
+                  </span>
+                  <span
+                    className={cn(
+                      "rounded-lg border px-2 py-1 tabular-nums",
+                      exitRitualDone
+                        ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
+                        : "border-white/15 bg-slate-900/70 text-slate-300"
+                    )}
+                  >
+                    3구역{" "}
+                    {exitRitualDone
+                      ? "탈출 가능"
+                      : `${bundle.rescue.filter((q) => answers[q.id] !== undefined).length}/2`}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="hidden lg:inline text-[12px] text-slate-300">
+                  WASD 이동 · 드래그 회전 · V(1/3인칭) · 스페이스(조사)
+                </span>
+                {exitRitualDone ? (
+                  <Button
+                    type="button"
+                    onClick={onFinishRun}
+                    className="h-9 rounded-xl bg-emerald-700 text-white px-4 text-[13px] font-bold hover:bg-emerald-600"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    <span>탈출 완료 · 탐사일지 쓰기</span>
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    onClick={handleSmartAction}
+                    className="h-9 rounded-xl bg-amber-500 text-slate-950 px-4 text-[13px] font-bold hover:bg-amber-400"
+                  >
+                    <ShieldAlert className="h-4 w-4" />
+                    <span>가까운 지점 조사 / 다음 목표 이동</span>
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Clue / SeniorLog / Drill Centered Overlay OR Bottom Translucent RPG Dock */}
         {activeModal?.kind === "clue" ? (
           <FieldClueInspectorModal
             caseFile={caseFile}
@@ -2668,9 +3202,335 @@ export function ExpeditionField3D({
             }}
             onClose={() => setActiveModal(null)}
           />
+        ) : isBottomDockModal && activeModal ? (
+          <div className="absolute bottom-0 inset-x-0 z-30 bg-slate-950/90 backdrop-blur-md border-t-2 border-amber-400/50 text-white max-h-[54dvh] overflow-y-auto px-3.5 py-3.5 sm:px-6 sm:py-4 shadow-2xl">
+            <div className="max-w-4xl mx-auto space-y-3">
+              <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-md bg-rose-500/20 border border-rose-400/40 px-2 py-0.5 text-[12px] font-bold text-rose-200 tabular-nums">
+                    {caseFile.code} · 제 {runNumber}차 현장
+                  </span>
+                  <h3 className="font-serif text-[17px] sm:text-xl font-bold text-white">
+                    {activeModal.kind === "entryRitual" && "구역 진입 절차 의식"}
+                    {activeModal.kind === "itemPedestal" &&
+                      `핵심 개념 장비 · ${entityItem.name}`}
+                    {activeModal.kind === "quiz" && activeModal.titleLabel}
+                    {activeModal.kind === "portal" &&
+                      `탈출 포털 ${activeModal.portalIndex === 0 ? "A" : "B"} 검증`}
+                  </h3>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveModal({ kind: "seniorLog" })}
+                    className="rounded-lg border border-white/20 bg-slate-900/70 px-2.5 py-1 text-[12px] font-semibold text-amber-200 hover:border-amber-400"
+                  >
+                    선배 일지
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveModal(null)}
+                    aria-label="창 닫기"
+                    className="rounded-lg border border-white/20 p-1.5 text-slate-300 hover:text-white"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {activeModal.kind === "entryRitual" && (
+                <div className="space-y-3">
+                  <RpgDialogueBox
+                    speaker={getJunseonSpeaker(entryRitualDone ? "victory" : "agent")}
+                    side="right"
+                    variant="dark"
+                    text={
+                      entryRitualDone
+                        ? "진입 수칙 실행 완료! 이제 양쪽 석등 관문으로 이동해 1차 결계를 열자!"
+                        : "여기가 구역 입구 제단이야! 선배 일지에 적힌 진입 절차를 실행해서 경계를 통과하자"
+                    }
+                    compact
+                  />
+                  <p className="rounded-xl border border-sky-400/30 bg-slate-900/80 p-3.5 text-[14px] sm:text-[15px] leading-relaxed font-medium text-slate-100 [word-break:keep-all]">
+                    {seniorLog.entryProtocol}
+                  </p>
+                  {entryRitualDone ? (
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-400/40 bg-emerald-950/60 p-3 text-[13px] font-bold text-emerald-200">
+                      <span className="inline-flex items-center gap-1.5">
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>구역 진입 절차 실행 완료</span>
+                      </span>
+                      <Button
+                        type="button"
+                        onClick={() => setActiveModal(null)}
+                        className="rounded-xl bg-emerald-700 text-white hover:bg-emerald-600"
+                      >
+                        계속 이동하기
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          playSocialSfx("ritual", sfxEnabled);
+                          fxQueueRef.current.push({
+                            kind: "burst",
+                            x: layout.nodes.entryAltar.x,
+                            y: 1.8,
+                            z: layout.nodes.entryAltar.z,
+                            color: 0x38bdf8,
+                            count: 22,
+                          });
+                          onExecuteEntryRitual();
+                          setFieldChatter({
+                            speaker: getJunseonSpeaker("agent"),
+                            text: "좋아! 진입 수칙 실행 완료! 이제 석등 관문 2곳의 퀴즈를 풀자!",
+                            side: "right",
+                          });
+                          setActiveModal(null);
+                        }}
+                        className="h-10 rounded-xl bg-amber-500 text-slate-950 px-5 font-bold hover:bg-amber-400"
+                      >
+                        <DoorOpen className="h-4 w-4" />
+                        <span>진입 절차 실행 · 구역 안으로 진입</span>
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeModal.kind === "itemPedestal" && (
+                <div className="space-y-3">
+                  <RpgDialogueBox
+                    speaker={
+                      entityItemActivated
+                        ? getJunseonSpeaker("victory")
+                        : getSeniorSpeaker(caseFile, "senior")
+                    }
+                    side={entityItemActivated ? "right" : "left"}
+                    variant="dark"
+                    text={
+                      entityItemActivated
+                        ? `[${entityItem.name}] 장착 완료! 이제 아종 개체들에게 빛을 발사하자!`
+                        : `준선 요원! 유물 전시함에서 [${entityItem.name}]을 가동해야 이상 개체의 파동을 막아낼 수 있어`
+                    }
+                    compact
+                  />
+                  <div className="rounded-xl border border-amber-400/40 bg-slate-900/80 p-3.5 space-y-1.5">
+                    <p className="text-[12px] font-bold text-amber-300">
+                      {entityItem.pageRef} · 핵심 개념 장비
+                    </p>
+                    <p className="font-serif text-[17px] font-bold text-white">
+                      {entityItem.name}
+                    </p>
+                    <p className="text-[13px] sm:text-[14px] text-slate-200 leading-relaxed">
+                      {entityItem.lore}
+                    </p>
+                    <p className="text-[13px] font-bold text-sky-300">
+                      핵심 암기: {entityItem.examCore}
+                    </p>
+                  </div>
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        if (!entityItemActivated) {
+                          playSocialSfx("ritual", sfxEnabled);
+                          fxQueueRef.current.push({
+                            kind: "burst",
+                            x: layout.nodes.itemPedestal.x,
+                            y: 2.0,
+                            z: layout.nodes.itemPedestal.z,
+                            color: 0xf59e0b,
+                            count: 22,
+                          });
+                          onActivateEntityItem();
+                          setFieldChatter({
+                            speaker: getJunseonSpeaker("victory"),
+                            text: `[${entityItem.name}] 가동 완료! 이제 [${caseFile.entityName}]와 아종 개체에게 맞서자!`,
+                            side: "right",
+                          });
+                        }
+                        setActiveModal(null);
+                      }}
+                      className="h-10 rounded-xl bg-amber-500 text-slate-950 px-5 font-bold hover:bg-amber-400"
+                    >
+                      <span>
+                        {entityItemActivated
+                          ? "장비 가동 확인 · 개체로 이동"
+                          : "개념 장비 가동 & 대결 준비"}
+                      </span>
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {activeQuizModal && activeQuizQuestion && quizDialogueSpeaker && (
+                <div className="space-y-3">
+                  <RpgDialogueBox
+                    speaker={quizDialogueSpeaker}
+                    side={quizDialogueSide}
+                    variant="dark"
+                    compact
+                    text={quizDialogueText}
+                  />
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-bold">
+                      <span className="text-amber-300">
+                        {caseFile.pageRange} · 핵심 개념: {activeQuizQuestion.conceptTitle}
+                      </span>
+                      {activeQuizModal.rescueMode && activeQuizQuestion.trappedPerson && (
+                        <span className="text-emerald-300">
+                          실종자: {activeQuizQuestion.trappedPerson}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[15px] sm:text-[16px] font-bold text-white leading-snug [word-break:keep-all]">
+                      {activeQuizQuestion.prompt}
+                    </p>
+                  </div>
+
+                  {!activeQuizAnswered && (
+                    <QuizTextbookHint
+                      caseFile={caseFile}
+                      question={activeQuizQuestion}
+                    />
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {activeQuizQuestion.options.map((opt, idx) => {
+                      const isChosen = activeQuizPicked === idx;
+                      const isRightOpt = idx === activeQuizQuestion.correctIndex;
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          disabled={activeQuizAnswered}
+                          onClick={() => handleOptionAnswerInModal(activeQuizQuestion, idx)}
+                          className={cn(
+                            "rounded-xl border px-3.5 py-2.5 text-left text-[13px] sm:text-[14px] font-medium transition-colors [word-break:keep-all]",
+                            !activeQuizAnswered
+                              ? "border-white/20 bg-slate-900/80 text-slate-100 hover:border-amber-400 hover:bg-slate-800"
+                              : isRightOpt
+                                ? "border-emerald-400 bg-emerald-950/75 text-emerald-100 font-semibold"
+                                : isChosen
+                                  ? "border-rose-400 bg-rose-950/75 text-rose-100 font-semibold"
+                                  : "border-white/10 bg-slate-900/40 text-slate-400"
+                          )}
+                        >
+                          <span className="font-bold mr-2 tabular-nums">{idx + 1}.</span>
+                          <span>{opt}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {activeQuizAnswered && (
+                    <div
+                      className={cn(
+                        "rounded-xl border p-3 space-y-1 text-[13px]",
+                        activeQuizCorrect
+                          ? "border-emerald-400/40 bg-emerald-950/60 text-emerald-100"
+                          : "border-rose-400/40 bg-rose-950/60 text-rose-100"
+                      )}
+                    >
+                      <p className="font-bold flex items-center gap-1.5">
+                        <Sparkles className="h-4 w-4 shrink-0" />
+                        <span>이번 문제의 가르침: {activeQuizQuestion.teachingPoint}</span>
+                      </p>
+                      <p className="opacity-95 leading-relaxed [word-break:keep-all]">
+                        {activeQuizQuestion.explanation}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      onClick={() => setActiveModal(null)}
+                      className="rounded-xl bg-amber-500 text-slate-950 px-5 font-bold hover:bg-amber-400"
+                    >
+                      {activeQuizAnswered ? "확인 · 3D 탐험 계속" : "나중에 풀고 이동"}
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {activeModal.kind === "portal" && modalNodeExitChoice && (
+                <div className="space-y-3">
+                  <RpgDialogueBox
+                    speaker={
+                      exitRitualDone && modalNodeExitChoice.isTrueExit
+                        ? getJunseonSpeaker("victory")
+                        : getSeniorSpeaker(caseFile, "senior")
+                    }
+                    side={
+                      exitRitualDone && modalNodeExitChoice.isTrueExit
+                        ? "right"
+                        : "left"
+                    }
+                    variant="dark"
+                    text={
+                      exitRitualDone && modalNodeExitChoice.isTrueExit
+                        ? "정확히 일치해! 구출한 분들과 함께 현실 세계로 탈출하자!"
+                        : "조심해 준선! 잘못된 탈출법을 고르면 구역에 갇힐 수 있어. 선배 일지와 똑같은지 확인해 봐!"
+                    }
+                    compact
+                  />
+                  <div className="rounded-xl border border-white/20 bg-slate-900/80 p-3.5 space-y-1">
+                    <p className="text-[12px] font-bold text-sky-300 inline-flex items-center gap-1.5">
+                      <LogOut className="h-4 w-4" />
+                      <span>이 포털이 안내하는 탈출 방법</span>
+                    </p>
+                    <p className="text-[14px] sm:text-[15px] font-medium text-white leading-relaxed [word-break:keep-all]">
+                      {modalNodeExitChoice.text}
+                    </p>
+                  </div>
+
+                  {exitRitualDone && modalNodeExitChoice.isTrueExit ? (
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <span className="text-[13px] font-bold text-emerald-300 inline-flex items-center gap-1.5">
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        <span>올바른 탈출 수칙 확인 완료! 귀환 가능합니다</span>
+                      </span>
+                      <Button
+                        type="button"
+                        onClick={onFinishRun}
+                        className="h-10 rounded-xl bg-emerald-700 text-white px-5 font-bold hover:bg-emerald-600"
+                      >
+                        <ShieldCheck className="h-4 w-4" />
+                        <span>[{rescueItem.name}] 획득 · 내 탐사일지 작성</span>
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setActiveModal({ kind: "seniorLog" })}
+                        className="rounded-xl border-white/25 bg-slate-900 text-white hover:bg-slate-800"
+                      >
+                        <ScrollText className="h-4 w-4" />
+                        <span>선배 일지 탈출 수칙 확인</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={() => handlePortalChoice(modalNodeExitChoice.isTrueExit)}
+                        className="h-10 rounded-xl bg-rose-600 text-white px-5 font-bold hover:bg-rose-500"
+                      >
+                        <LogOut className="h-4 w-4" />
+                        <span>이 탈출법으로 구역 나가기</span>
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
         ) : (
           activeModal && (
-            <div className="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+            <div className="fixed inset-0 z-[60] bg-stone-950/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
               <div className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl border-2 border-[#1e3a5f]/30 bg-white p-5 sm:p-6 space-y-4 shadow-xl">
                 <div className="flex items-start justify-between gap-3 border-b border-stone-200 pb-3">
                   <div className="space-y-0.5">
@@ -2679,13 +3539,7 @@ export function ExpeditionField3D({
                     </p>
                     <h3 className="font-serif text-xl font-bold text-stone-900">
                       {activeModal.kind === "seniorLog" && `${seniorLog.logCode}`}
-                      {activeModal.kind === "entryRitual" && "구역 진입 절차 의식"}
-                      {activeModal.kind === "itemPedestal" &&
-                        `핵심 개념 장비 · ${entityItem.name}`}
-                      {activeModal.kind === "quiz" && activeModal.titleLabel}
                       {activeModal.kind === "drill" && caseFile.drill.title}
-                      {activeModal.kind === "portal" &&
-                        `탈출 포털 ${activeModal.portalIndex === 0 ? "A" : "B"} 검증`}
                     </h3>
                   </div>
                   <button
@@ -2750,221 +3604,6 @@ export function ExpeditionField3D({
                   </div>
                 )}
 
-                {activeModal.kind === "entryRitual" && (
-                  <div className="space-y-4">
-                    <RpgDialogueBox
-                      speaker={getJunseonSpeaker(entryRitualDone ? "victory" : "agent")}
-                      side="right"
-                      text={
-                        entryRitualDone
-                          ? "진입 수칙 실행 완료! 이제 양쪽 석등 관문으로 이동해 1차 결계를 열자!"
-                          : "여기가 구역 입구 제단이야! 선배 일지에 적힌 진입 절차를 실행해서 경계를 통과하자"
-                      }
-                      compact
-                    />
-                    <p className="rounded-xl border border-[#1e3a5f]/30 bg-[#f5f8fb] p-4 text-[15px] leading-relaxed font-medium text-stone-900 [word-break:keep-all]">
-                      {seniorLog.entryProtocol}
-                    </p>
-                    {entryRitualDone ? (
-                      <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 text-[14px] font-bold text-emerald-900">
-                        <span className="inline-flex items-center gap-1.5">
-                          <CheckCircle2 className="h-4 w-4" />
-                          <span>구역 진입 절차 실행 완료</span>
-                        </span>
-                        <Button
-                          type="button"
-                          onClick={() => setActiveModal(null)}
-                          className="rounded-xl bg-emerald-800 text-white"
-                        >
-                          계속 이동하기
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="flex justify-end">
-                        <Button
-                          type="button"
-                          onClick={() => {
-                            playSocialSfx("ritual", sfxEnabled);
-                            fxQueueRef.current.push({
-                              kind: "burst",
-                              x: layout.nodes.entryAltar.x,
-                              y: 1.8,
-                              z: layout.nodes.entryAltar.z,
-                              color: 0x1e3a5f,
-                              count: 22,
-                            });
-                            onExecuteEntryRitual();
-                            setFieldChatter({
-                              speaker: getJunseonSpeaker("agent"),
-                              text: "좋아! 진입 수칙 실행 완료! 이제 석등 관문 2곳의 퀴즈를 풀자!",
-                              side: "right",
-                            });
-                            setActiveModal(null);
-                          }}
-                          className="h-11 rounded-xl bg-[#1e3a5f] text-white px-5 font-bold hover:bg-[#162c49]"
-                        >
-                          <DoorOpen className="h-4 w-4" />
-                          <span>진입 절차 실행 · 구역 안으로 진입</span>
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {activeModal.kind === "itemPedestal" && (
-                  <div className="space-y-4">
-                    <RpgDialogueBox
-                      speaker={
-                        entityItemActivated
-                          ? getJunseonSpeaker("victory")
-                          : getSeniorSpeaker(caseFile, "senior")
-                      }
-                      side={entityItemActivated ? "right" : "left"}
-                      text={
-                        entityItemActivated
-                          ? `[${entityItem.name}] 장착 완료! 이제 아종 개체들에게 빛을 발사하자!`
-                          : `준선 요원! 유물 전시함에서 [${entityItem.name}]을 가동해야 이상 개체의 파동을 막아낼 수 있어`
-                      }
-                      compact
-                    />
-                    <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-4 space-y-2">
-                      <p className="text-[13px] font-bold text-amber-900">
-                        {entityItem.pageRef} · 핵심 개념 장비
-                      </p>
-                      <p className="font-serif text-lg font-bold text-stone-900">
-                        {entityItem.name}
-                      </p>
-                      <p className="text-[14px] text-stone-700 leading-relaxed">
-                        {entityItem.lore}
-                      </p>
-                      <p className="text-[13px] font-bold text-[#1e3a5f]">
-                        핵심 암기: {entityItem.examCore}
-                      </p>
-                    </div>
-                    <div className="flex justify-end">
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          if (!entityItemActivated) {
-                            playSocialSfx("ritual", sfxEnabled);
-                            fxQueueRef.current.push({
-                              kind: "burst",
-                              x: layout.nodes.itemPedestal.x,
-                              y: 2.0,
-                              z: layout.nodes.itemPedestal.z,
-                              color: 0xf59e0b,
-                              count: 22,
-                            });
-                            onActivateEntityItem();
-                            setFieldChatter({
-                              speaker: getJunseonSpeaker("victory"),
-                              text: `[${entityItem.name}] 가동 완료! 이제 [${caseFile.entityName}]와 아종 개체에게 맞서자!`,
-                              side: "right",
-                            });
-                          }
-                          setActiveModal(null);
-                        }}
-                        className="h-11 rounded-xl bg-[#9b2c2c] text-white px-5 font-bold hover:bg-[#7f2323]"
-                      >
-                        <span>
-                          {entityItemActivated
-                            ? "장비 가동 확인 · 개체로 이동"
-                            : "개념 장비 가동 & 대결 준비"}
-                        </span>
-                      </Button>
-                    </div>
-                  </div>
-                )}
-
-                {activeQuizModal && activeQuizQuestion && quizDialogueSpeaker && (
-                  <div className="space-y-4">
-                    <RpgDialogueBox
-                      speaker={quizDialogueSpeaker}
-                      side={quizDialogueSide}
-                      text={quizDialogueText}
-                    />
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] font-bold">
-                        <span className="text-[#9b2c2c]">
-                          {caseFile.pageRange} · 핵심 개념: {activeQuizQuestion.conceptTitle}
-                        </span>
-                        {activeQuizModal.rescueMode && activeQuizQuestion.trappedPerson && (
-                          <span className="text-[#1f513f]">
-                            실종자: {activeQuizQuestion.trappedPerson}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[16px] font-bold text-stone-900 leading-snug [word-break:keep-all] pt-1">
-                        {activeQuizQuestion.prompt}
-                      </p>
-                    </div>
-
-                    {!activeQuizAnswered && (
-                      <QuizTextbookHint
-                        caseFile={caseFile}
-                        question={activeQuizQuestion}
-                      />
-                    )}
-
-                    <div className="grid grid-cols-1 gap-2">
-                      {activeQuizQuestion.options.map((opt, idx) => {
-                        const isChosen = activeQuizPicked === idx;
-                        const isRightOpt = idx === activeQuizQuestion.correctIndex;
-                        return (
-                          <button
-                            key={opt}
-                            type="button"
-                            disabled={activeQuizAnswered}
-                            onClick={() => handleOptionAnswerInModal(activeQuizQuestion, idx)}
-                            className={cn(
-                              "rounded-xl border px-4 py-3 text-left text-[14px] font-medium transition-colors [word-break:keep-all]",
-                              !activeQuizAnswered
-                                ? "border-stone-200 bg-white text-stone-800 hover:border-[#1e3a5f] hover:bg-[#f5f8fb]"
-                                : isRightOpt
-                                  ? "border-emerald-400 bg-emerald-50 text-emerald-950 font-semibold"
-                                  : isChosen
-                                    ? "border-[#9b2c2c] bg-[#fdf3f3] text-[#9b2c2c] font-semibold"
-                                    : "border-stone-200 bg-stone-50 text-stone-400"
-                            )}
-                          >
-                            <span className="font-bold mr-2 tabular-nums">{idx + 1}.</span>
-                            <span>{opt}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {activeQuizAnswered && (
-                      <div
-                        className={cn(
-                          "rounded-xl border p-3.5 space-y-1.5 text-[14px]",
-                          activeQuizCorrect
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-950"
-                            : "border-[#9b2c2c]/30 bg-[#fdf3f3] text-[#9b2c2c]"
-                        )}
-                      >
-                        <p className="font-bold flex items-center gap-1.5">
-                          <Sparkles className="h-4 w-4 shrink-0" />
-                          <span>이번 문제의 가르침: {activeQuizQuestion.teachingPoint}</span>
-                        </p>
-                        <p className="text-[13px] opacity-95 leading-relaxed [word-break:keep-all]">
-                          {activeQuizQuestion.explanation}
-                        </p>
-                      </div>
-                    )}
-
-                    <div className="flex justify-end">
-                      <Button
-                        type="button"
-                        onClick={() => setActiveModal(null)}
-                        className="rounded-xl bg-[#1e3a5f] text-white px-5"
-                      >
-                        {activeQuizAnswered ? "확인 · 3D 탐험 계속" : "나중에 풀고 이동"}
-                      </Button>
-                    </div>
-                  </div>
-                )}
-
                 {activeModal.kind === "drill" && (
                   <div className="space-y-4">
                     <RpgDialogueBox
@@ -3008,246 +3647,175 @@ export function ExpeditionField3D({
                     )}
                   </div>
                 )}
-
-                {activeModal.kind === "portal" && modalNodeExitChoice && (
-                  <div className="space-y-4">
-                    <RpgDialogueBox
-                      speaker={
-                        exitRitualDone && modalNodeExitChoice.isTrueExit
-                          ? getJunseonSpeaker("victory")
-                          : getSeniorSpeaker(caseFile, "senior")
-                      }
-                      side={
-                        exitRitualDone && modalNodeExitChoice.isTrueExit
-                          ? "right"
-                          : "left"
-                      }
-                      text={
-                        exitRitualDone && modalNodeExitChoice.isTrueExit
-                          ? "정확히 일치해! 구출한 분들과 함께 현실 세계로 탈출하자!"
-                          : "조심해 준선! 잘못된 탈출법을 고르면 구역에 갇힐 수 있어. 선배 일지와 똑같은지 확인해 봐!"
-                      }
-                      compact
-                    />
-                    <div className="rounded-xl border border-stone-200 bg-[#fafaf8] p-4 space-y-1.5">
-                      <p className="text-[13px] font-bold text-[#1e3a5f] inline-flex items-center gap-1.5">
-                        <LogOut className="h-4 w-4" />
-                        <span>이 포털이 안내하는 탈출 방법</span>
-                      </p>
-                      <p className="text-[15px] font-medium text-stone-900 leading-relaxed [word-break:keep-all]">
-                        {modalNodeExitChoice.text}
-                      </p>
-                    </div>
-
-                    {exitRitualDone && modalNodeExitChoice.isTrueExit ? (
-                      <div className="space-y-3">
-                        <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 text-[14px] font-bold text-emerald-900 flex items-center gap-2">
-                          <CheckCircle2 className="h-4 w-4 shrink-0" />
-                          <span>
-                            올바른 탈출 수칙 확인 완료! 구출한 사람들과 귀환해 내 탐사일지를 작성할 수 있습니다
-                          </span>
-                        </div>
-                        <div className="flex justify-end">
-                          <Button
-                            type="button"
-                            onClick={onFinishRun}
-                            className="h-11 rounded-xl bg-emerald-800 text-white px-6 font-bold hover:bg-emerald-900"
-                          >
-                            <ShieldCheck className="h-4 w-4" />
-                            <span>[{rescueItem.name}] 획득 · 구역 탈출 & 내 탐사일지 작성</span>
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => setActiveModal({ kind: "seniorLog" })}
-                          className="rounded-xl bg-white"
-                        >
-                          <ScrollText className="h-4 w-4" />
-                          <span>선배 일지 탈출 수칙 확인</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          onClick={() => handlePortalChoice(modalNodeExitChoice.isTrueExit)}
-                          className="h-11 rounded-xl bg-[#9b2c2c] text-white px-5 font-bold hover:bg-[#7f2323]"
-                        >
-                          <LogOut className="h-4 w-4" />
-                          <span>이 탈출법으로 구역 나가기</span>
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
             </div>
           )
         )}
       </div>
 
-      {/* Live Dark-Navy RPG Portrait Dialogue Bar */}
-      <RpgDialogueBox
-        speaker={fieldChatter.speaker}
-        text={fieldChatter.text}
-        side={fieldChatter.side}
-        variant="dark"
-        compact
-        actionLabel={exitRitualDone ? undefined : "선배 일지 열기"}
-        onAction={
-          exitRitualDone ? undefined : () => setActiveModal({ kind: "seniorLog" })
-        }
-      />
+      {/* Live Dark-Navy RPG Portrait Dialogue Bar + Controls & Progress (Windowed Mode Only) */}
+      {!immersiveMode && (
+        <>
+          <RpgDialogueBox
+            speaker={fieldChatter.speaker}
+            text={fieldChatter.text}
+            side={fieldChatter.side}
+            variant="dark"
+            compact
+            actionLabel={exitRitualDone ? undefined : "선배 일지 열기"}
+            onAction={
+              exitRitualDone ? undefined : () => setActiveModal({ kind: "seniorLog" })
+            }
+          />
 
-      {/* Bottom 3D Interactive Controls Dock */}
-      <div className="rounded-2xl border border-stone-200 bg-white p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div
-            className="grid grid-cols-3 gap-1 w-[124px]"
-            aria-label="3D 방향 및 시점 조작 패드"
-          >
-            <div />
-            <button
-              type="button"
-              aria-label="앞으로 이동"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                handleDpadPress(1, 0);
-              }}
-              onPointerUp={handleDpadRelease}
-              onPointerLeave={handleDpadRelease}
-              onPointerCancel={handleDpadRelease}
-              className="h-9 rounded-lg border border-stone-200 bg-[#f7f7f5] hover:bg-stone-200 active:bg-[#1e3a5f] active:text-white flex items-center justify-center touch-none select-none"
-            >
-              <ArrowUp className="h-4 w-4" />
-            </button>
-            <div />
-            <button
-              type="button"
-              aria-label="시점 왼쪽 회전"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                handleDpadPress(0, -1);
-              }}
-              onPointerUp={handleDpadRelease}
-              onPointerLeave={handleDpadRelease}
-              onPointerCancel={handleDpadRelease}
-              className="h-9 rounded-lg border border-stone-200 bg-[#f7f7f5] hover:bg-stone-200 active:bg-[#1e3a5f] active:text-white flex items-center justify-center touch-none select-none"
-            >
-              <RotateCcw className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="뒤로 이동"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                handleDpadPress(-1, 0);
-              }}
-              onPointerUp={handleDpadRelease}
-              onPointerLeave={handleDpadRelease}
-              onPointerCancel={handleDpadRelease}
-              className="h-9 rounded-lg border border-stone-200 bg-[#f7f7f5] hover:bg-stone-200 active:bg-[#1e3a5f] active:text-white flex items-center justify-center touch-none select-none"
-            >
-              <ArrowDown className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="시점 오른쪽 회전"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                handleDpadPress(0, 1);
-              }}
-              onPointerUp={handleDpadRelease}
-              onPointerLeave={handleDpadRelease}
-              onPointerCancel={handleDpadRelease}
-              className="h-9 rounded-lg border border-stone-200 bg-[#f7f7f5] hover:bg-stone-200 active:bg-[#1e3a5f] active:text-white flex items-center justify-center touch-none select-none"
-            >
-              <RotateCw className="h-4 w-4" />
-            </button>
+          <div className="rounded-2xl border border-stone-200 bg-white p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div
+                className="grid grid-cols-3 gap-1 w-[124px]"
+                aria-label="3D 방향 및 시점 조작 패드"
+              >
+                <div />
+                <button
+                  type="button"
+                  aria-label="앞으로 이동"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    handleDpadPress(1, 0);
+                  }}
+                  onPointerUp={handleDpadRelease}
+                  onPointerLeave={handleDpadRelease}
+                  onPointerCancel={handleDpadRelease}
+                  className="h-9 rounded-lg border border-stone-200 bg-[#f7f7f5] hover:bg-stone-200 active:bg-[#1e3a5f] active:text-white flex items-center justify-center touch-none select-none"
+                >
+                  <ArrowUp className="h-4 w-4" />
+                </button>
+                <div />
+                <button
+                  type="button"
+                  aria-label="시점 왼쪽 회전"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    handleDpadPress(0, -1);
+                  }}
+                  onPointerUp={handleDpadRelease}
+                  onPointerLeave={handleDpadRelease}
+                  onPointerCancel={handleDpadRelease}
+                  className="h-9 rounded-lg border border-stone-200 bg-[#f7f7f5] hover:bg-stone-200 active:bg-[#1e3a5f] active:text-white flex items-center justify-center touch-none select-none"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="뒤로 이동"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    handleDpadPress(-1, 0);
+                  }}
+                  onPointerUp={handleDpadRelease}
+                  onPointerLeave={handleDpadRelease}
+                  onPointerCancel={handleDpadRelease}
+                  className="h-9 rounded-lg border border-stone-200 bg-[#f7f7f5] hover:bg-stone-200 active:bg-[#1e3a5f] active:text-white flex items-center justify-center touch-none select-none"
+                >
+                  <ArrowDown className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="시점 오른쪽 회전"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    handleDpadPress(0, 1);
+                  }}
+                  onPointerUp={handleDpadRelease}
+                  onPointerLeave={handleDpadRelease}
+                  onPointerCancel={handleDpadRelease}
+                  className="h-9 rounded-lg border border-stone-200 bg-[#f7f7f5] hover:bg-stone-200 active:bg-[#1e3a5f] active:text-white flex items-center justify-center touch-none select-none"
+                >
+                  <RotateCw className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="text-[13px] text-stone-600 space-y-0.5 [word-break:keep-all]">
+                <p className="font-bold text-stone-800">
+                  3D 조작: WASD 이동 · Shift 달리기 · 드래그 회전 · V(1/3인칭) · 스페이스(조사)
+                </p>
+                <p className="hidden sm:block">
+                  바닥 황금 화살표를 따라 이동하거나 사료 돋보기를 클릭해 +15 RP를 획득하세요
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {exitRitualDone ? (
+                <Button
+                  type="button"
+                  onClick={onFinishRun}
+                  className="h-11 rounded-xl bg-emerald-800 text-white px-5 font-bold hover:bg-emerald-900"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>구역 탈출 완료 · 내 탐사일지 쓰기</span>
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  onClick={handleSmartAction}
+                  className="h-11 rounded-xl bg-[#1e3a5f] text-white px-5 font-bold hover:bg-[#162c49]"
+                >
+                  <ShieldAlert className="h-4 w-4" />
+                  <span>가까운 지점 조사 / 다음 목표 이동</span>
+                </Button>
+              )}
+            </div>
           </div>
 
-          <div className="text-[13px] text-stone-600 space-y-0.5 [word-break:keep-all]">
-            <p className="font-bold text-stone-800">
-              3D 조작: WASD 이동 · Shift 달리기 · 드래그 회전 · V(1/3인칭) · 스페이스(조사)
-            </p>
-            <p className="hidden sm:block">
-              바닥 황금 화살표를 따라 이동하거나 사료 돋보기를 클릭해 +15 RP를 획득하세요
-            </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[13px] font-semibold">
+            <div
+              className={cn(
+                "rounded-xl border px-3 py-2 flex items-center justify-between gap-2",
+                barrier1Open
+                  ? "border-emerald-300 bg-emerald-50/70 text-emerald-900"
+                  : "border-stone-200 bg-white text-stone-700"
+              )}
+            >
+              <span>1구역 진입 의식·석등 관문</span>
+              <span className="tabular-nums">
+                {barrier1Open
+                  ? "통과"
+                  : `${entryRitualDone ? 1 : 0}/1 + ${bundle.entry.filter((q) => answers[q.id] !== undefined).length}/2`}
+              </span>
+            </div>
+            <div
+              className={cn(
+                "rounded-xl border px-3 py-2 flex items-center justify-between gap-2",
+                barrier2Open
+                  ? "border-emerald-300 bg-emerald-50/70 text-emerald-900"
+                  : "border-stone-200 bg-white text-stone-700"
+              )}
+            >
+              <span>2구역 아종 개체·콘솔</span>
+              <span className="tabular-nums">
+                {barrier2Open
+                  ? "격리 완료"
+                  : `${bundle.entity.filter((q) => answers[q.id] !== undefined).length}/2 + ${drillDone || drillJustDone ? "1/1" : "0/1"}`}
+              </span>
+            </div>
+            <div
+              className={cn(
+                "rounded-xl border px-3 py-2 flex items-center justify-between gap-2",
+                exitRitualDone
+                  ? "border-emerald-300 bg-emerald-50/70 text-emerald-900"
+                  : "border-stone-200 bg-white text-stone-700"
+              )}
+            >
+              <span>3구역 구조·사료 {inspectedClueIds.length}/4</span>
+              <span className="tabular-nums">
+                {exitRitualDone
+                  ? "탈출 가능"
+                  : `${bundle.rescue.filter((q) => answers[q.id] !== undefined).length}/2`}
+              </span>
+            </div>
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {exitRitualDone ? (
-            <Button
-              type="button"
-              onClick={onFinishRun}
-              className="h-11 rounded-xl bg-emerald-800 text-white px-5 font-bold hover:bg-emerald-900"
-            >
-              <ShieldCheck className="h-4 w-4" />
-              <span>구역 탈출 완료 · 내 탐사일지 쓰기</span>
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              onClick={handleSmartAction}
-              className="h-11 rounded-xl bg-[#1e3a5f] text-white px-5 font-bold hover:bg-[#162c49]"
-            >
-              <ShieldAlert className="h-4 w-4" />
-              <span>가까운 지점 조사 / 다음 목표 이동</span>
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* Bottom Zone Progress Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[13px] font-semibold">
-        <div
-          className={cn(
-            "rounded-xl border px-3 py-2 flex items-center justify-between gap-2",
-            barrier1Open
-              ? "border-emerald-300 bg-emerald-50/70 text-emerald-900"
-              : "border-stone-200 bg-white text-stone-700"
-          )}
-        >
-          <span>1구역 진입 의식·석등 관문</span>
-          <span className="tabular-nums">
-            {barrier1Open
-              ? "통과"
-              : `${entryRitualDone ? 1 : 0}/1 + ${bundle.entry.filter((q) => answers[q.id] !== undefined).length}/2`}
-          </span>
-        </div>
-        <div
-          className={cn(
-            "rounded-xl border px-3 py-2 flex items-center justify-between gap-2",
-            barrier2Open
-              ? "border-emerald-300 bg-emerald-50/70 text-emerald-900"
-              : "border-stone-200 bg-white text-stone-700"
-          )}
-        >
-          <span>2구역 아종 개체·콘솔</span>
-          <span className="tabular-nums">
-            {barrier2Open
-              ? "격리 완료"
-              : `${bundle.entity.filter((q) => answers[q.id] !== undefined).length}/2 + ${drillDone || drillJustDone ? "1/1" : "0/1"}`}
-          </span>
-        </div>
-        <div
-          className={cn(
-            "rounded-xl border px-3 py-2 flex items-center justify-between gap-2",
-            exitRitualDone
-              ? "border-emerald-300 bg-emerald-50/70 text-emerald-900"
-              : "border-stone-200 bg-white text-stone-700"
-          )}
-        >
-          <span>3구역 구조·사료 {inspectedClueIds.length}/4</span>
-          <span className="tabular-nums">
-            {exitRitualDone
-              ? "탈출 가능"
-              : `${bundle.rescue.filter((q) => answers[q.id] !== undefined).length}/2`}
-          </span>
-        </div>
-      </div>
+        </>
+      )}
     </section>
   );
 }

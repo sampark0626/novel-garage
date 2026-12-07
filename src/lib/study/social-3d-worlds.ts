@@ -298,3 +298,26 @@ const CASE_LAYOUTS: Record<string, SiteWorldLayout> = {
 export function getSiteWorldLayout(caseId: string): SiteWorldLayout {
   return CASE_LAYOUTS[caseId] ?? CASE_LAYOUTS["case-01"];
 }
+
+/**
+ * Tiered ground elevation for HD-2D depth (stone terraces & central anomaly sanctum dais).
+ */
+export function getTerrainHeight(x: number, z: number): number {
+  // Zone 2 Central Sanctum raised stone dais
+  const distBoss = Math.hypot(x - 0.5, z);
+  if (distBoss <= 4.4) return 0.52;
+  if (distBoss <= 6.2) return 0.52 * ((6.2 - distBoss) / 1.8);
+
+  // Zone 1 Entry Altar terrace
+  const distAltar = Math.hypot(x + 30, z);
+  if (distAltar <= 2.4) return 0.36;
+  if (distAltar <= 3.6) return 0.36 * ((3.6 - distAltar) / 1.2);
+
+  // Zone 3 Escape Gate eastern stone terrace
+  if (x >= 37.5 && Math.abs(z) <= 14.5) return 0.36;
+  if (x >= 35.8 && x < 37.5 && Math.abs(z) <= 14.5) {
+    return 0.36 * ((x - 35.8) / 1.7);
+  }
+
+  return 0;
+}

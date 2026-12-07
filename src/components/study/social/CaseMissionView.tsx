@@ -17,6 +17,7 @@ import {
   LayoutList,
   Lock,
   LogOut,
+  Maximize2,
   RefreshCw,
   ScrollText,
   ShieldAlert,
@@ -317,10 +318,43 @@ export function CaseMissionView({
     0
   );
 
+  function requestBrowserFullscreen() {
+    if (typeof document === "undefined") return;
+    try {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      }
+    } catch {
+      // Browsers without Fullscreen API support still use fixed full-viewport mode
+    }
+  }
+
+  function exitBrowserFullscreen() {
+    if (typeof document === "undefined") return;
+    try {
+      if (document.fullscreenElement) {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    } catch {
+      // Ignore fullscreen exit errors
+    }
+  }
+
+  function handleLaunchImmersive3D() {
+    if (!stepProgress.guidelinesRead) onReadGuidelines();
+    setPlayMode("field3d");
+    setStage("entry");
+    requestBrowserFullscreen();
+  }
+
   function handleProceedToEntry() {
     if (!stepProgress.guidelinesRead) onReadGuidelines();
     setStage("entry");
-    scrollTopSmooth();
+    if (playMode === "field3d") {
+      requestBrowserFullscreen();
+    } else {
+      scrollTopSmooth();
+    }
   }
 
   function handleProceedToEntity() {
@@ -337,6 +371,7 @@ export function CaseMissionView({
   }
 
   function handleFinishRun() {
+    exitBrowserFullscreen();
     onUnlockFixedItem(rescueItem.id);
     const runEntries: PlayerExpeditionLogEntry[] = bundle.allSix.map((q) => ({
       phase: q.phase,
@@ -621,7 +656,18 @@ export function CaseMissionView({
               role="tab"
               aria-selected={active}
               disabled={!t.unlocked}
-              onClick={() => setStage(t.key)}
+              onClick={() => {
+                setStage(t.key);
+                if (
+                  playMode === "field3d" &&
+                  t.key !== "briefing" &&
+                  t.key !== "complete"
+                ) {
+                  requestBrowserFullscreen();
+                } else {
+                  exitBrowserFullscreen();
+                }
+              }}
               className={cn(
                 "rounded-xl border px-3.5 py-2.5 text-left text-[13px] font-semibold transition-colors duration-150",
                 active
@@ -660,28 +706,38 @@ export function CaseMissionView({
                   기록자: {seniorLog.author} · 탐사 전 일지를 읽으면 위기 대응과 진입·탈출 성공률이 높아집니다
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if (!stepProgress.guidelinesRead) onReadGuidelines();
-                  setShowTextbookDrawer(true);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50/70 px-3 py-1.5 text-[13px] font-bold text-teal-900 hover:bg-teal-100/70 transition-colors tabular-nums"
-              >
-                <FileSearch className="h-3.5 w-3.5" />
-                <span>교과서 꼼꼼 돋보기 ({inspectedClueIds.length}/4)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (!stepProgress.guidelinesRead) onReadGuidelines();
-                  setShowGuidelines((v) => !v);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#f7f7f5] px-3 py-2 text-[13px] font-semibold text-stone-800 hover:border-[#1e3a5f] transition-colors"
-              >
-                <FileText className="h-3.5 w-3.5 text-[#1e3a5f]" />
-                <span>상세 교과서 지침 {showGuidelines ? "닫기" : "함께 보기"}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  onClick={handleLaunchImmersive3D}
+                  className="h-9 rounded-xl bg-[#1e3a5f] text-white px-4 text-[13px] font-bold hover:bg-[#162c49] inline-flex items-center gap-1.5"
+                >
+                  <Maximize2 className="h-3.5 w-3.5" />
+                  <span>바로 전체화면 3D 출동!</span>
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!stepProgress.guidelinesRead) onReadGuidelines();
+                    setShowTextbookDrawer(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50/70 px-3 py-1.5 text-[13px] font-bold text-teal-900 hover:bg-teal-100/70 transition-colors tabular-nums"
+                >
+                  <FileSearch className="h-3.5 w-3.5" />
+                  <span>교과서 꼼꼼 돋보기 ({inspectedClueIds.length}/4)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!stepProgress.guidelinesRead) onReadGuidelines();
+                    setShowGuidelines((v) => !v);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#f7f7f5] px-3 py-2 text-[13px] font-semibold text-stone-800 hover:border-[#1e3a5f] transition-colors"
+                >
+                  <FileText className="h-3.5 w-3.5 text-[#1e3a5f]" />
+                  <span>상세 교과서 지침 {showGuidelines ? "닫기" : "함께 보기"}</span>
+                </button>
+              </div>
             </div>
 
             <div className="rounded-xl border border-stone-200 bg-[#fafaf8] p-4 sm:p-5 space-y-2">
@@ -748,7 +804,7 @@ export function CaseMissionView({
             >
               <span>
                 {playMode === "field3d"
-                  ? "선배 일지 숙지 완료 · 3D 현장 탐험 출동!"
+                  ? "선배 일지 숙지 완료 · 전체화면 3D 탐험 출동!"
                   : playMode === "field2d"
                     ? "선배 일지 숙지 완료 · 2D 현장 탐험 출동!"
                     : "선배 일지 숙지 완료 · 1단계 구역 진입으로"}
@@ -799,7 +855,15 @@ export function CaseMissionView({
             }}
             onFinishRun={handleFinishRun}
             onUnlockFixedItem={onUnlockFixedItem}
-            onSwitchTo2D={() => setPlayMode("field2d")}
+            onSwitchTo2D={() => {
+              exitBrowserFullscreen();
+              setPlayMode("field2d");
+            }}
+            onExitField={() => {
+              exitBrowserFullscreen();
+              setStage("briefing");
+              scrollTopSmooth();
+            }}
           />
         )}
 

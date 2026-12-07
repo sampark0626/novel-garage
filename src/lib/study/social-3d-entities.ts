@@ -30,6 +30,18 @@ export interface MinionTentacleChain {
   baseAngle: number;
 }
 
+export interface Hd2dStandeeRig {
+  group: THREE.Group;
+  billboard: THREE.Group;
+  cardPivot: THREE.Group;
+  cardMesh: THREE.Mesh;
+  contactShadow: THREE.Mesh;
+  baseWidth: number;
+  baseHeight: number;
+  role: "hero" | "senior" | "trapped" | "follower" | "minion";
+  lanternLight?: THREE.PointLight;
+}
+
 export interface BuiltNode3D {
   group: THREE.Group;
   accentMesh: THREE.Object3D;
@@ -37,11 +49,167 @@ export interface BuiltNode3D {
   spinnerMeshes: THREE.Object3D[];
   minionTentacles?: MinionTentacleChain[];
   npcRig?: ArticulatedCharacterRig;
+  npcStandee?: Hd2dStandeeRig;
   radarMesh?: THREE.Object3D;
   flameMesh?: THREE.Mesh;
   labelSprite: THREE.Sprite;
   hitMesh: THREE.Mesh;
   ringMesh?: THREE.Mesh;
+}
+
+const _standeeWorldPos = new THREE.Vector3();
+
+export function buildHd2dStandee(opts: {
+  texture: THREE.Texture;
+  width?: number;
+  height?: number;
+  role: "hero" | "senior" | "trapped" | "follower" | "minion";
+  tintHex?: number;
+}): Hd2dStandeeRig {
+  const {
+    texture,
+    width = 1.65,
+    height = 2.35,
+    role,
+    tintHex = 0xffffff,
+  } = opts;
+
+  const group = new THREE.Group();
+  const shadowTex = createContactShadowTexture();
+  const contactShadow = new THREE.Mesh(
+    new THREE.CircleGeometry(width * 0.42, 18),
+    new THREE.MeshBasicMaterial({
+      map: shadowTex,
+      transparent: true,
+      opacity: role === "minion" ? 0.56 : 0.44,
+      depthWrite: false,
+    })
+  );
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.y = 0.03;
+  group.add(contactShadow);
+
+  const billboard = new THREE.Group();
+  group.add(billboard);
+
+  const cardPivot = new THREE.Group();
+  billboard.add(cardPivot);
+
+  const mat = new THREE.MeshStandardMaterial({
+    map: texture,
+    color: tintHex,
+    transparent: true,
+    alphaTest: 0.42,
+    roughness: 0.72,
+    metalness: 0.05,
+    side: THREE.DoubleSide,
+    emissive: role === "minion" ? new THREE.Color(0x3b0d0c) : new THREE.Color(0x000000),
+    emissiveIntensity: role === "minion" ? 0.35 : 0,
+  });
+
+  const depthMat = new THREE.MeshDepthMaterial({
+    depthPacking: THREE.RGBADepthPacking,
+    map: texture,
+    alphaTest: 0.42,
+  });
+
+  const cardMesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+  cardMesh.position.y = height * 0.5 + 0.02;
+  cardMesh.castShadow = true;
+  cardMesh.receiveShadow = false;
+  cardMesh.customDepthMaterial = depthMat;
+  cardPivot.add(cardMesh);
+
+  let lanternLight: THREE.PointLight | undefined;
+  if (role === "hero") {
+    lanternLight = new THREE.PointLight(0xfbbf24, 1.55, 11.5);
+    lanternLight.position.set(width * 0.28, height * 0.62, 0.45);
+    cardPivot.add(lanternLight);
+  } else if (role === "minion") {
+    lanternLight = new THREE.PointLight(0xef4444, 0.95, 7.0);
+    lanternLight.position.set(0, height * 0.55, 0.35);
+    cardPivot.add(lanternLight);
+  }
+
+  return {
+    group,
+    billboard,
+    cardPivot,
+    cardMesh,
+    contactShadow,
+    baseWidth: width,
+    baseHeight: height,
+    role,
+    lanternLight,
+  };
+}
+
+export function animateHd2dStandee(
+  rig: Hd2dStandeeRig,
+  state: CharacterAnimState,
+  tSec: number,
+  facingSign: number,
+  cameraPos?: THREE.Vector3
+) {
+  if (cameraPos) {
+    rig.billboard.getWorldPosition(_standeeWorldPos);
+    rig.billboard.lookAt(cameraPos.x, _standeeWorldPos.y, cameraPos.z);
+  }
+
+  const flipX = facingSign >= 0 ? 1 : -1;
+  let bobY = 0;
+  let tiltZ = 0;
+  let scaleX = 1;
+  let scaleY = 1;
+
+  if (state === "sprint" || state === "walk") {
+    const freq = state === "sprint" ? 15 : 10;
+    const wave = Math.sin(tSec * freq);
+    const stepLift = Math.abs(wave);
+    bobY = stepLift * (state === "sprint" ? 0.22 : 0.13);
+    tiltZ = wave * (state === "sprint" ? 0.095 : 0.055);
+    scaleX = 1 + (1 - stepLift) * 0.05;
+    scaleY = 1 - (1 - stepLift) * 0.04;
+  } else if (state === "celebrate") {
+    const jump = Math.abs(Math.sin(tSec * 7.2));
+    bobY = jump * 0.34;
+    tiltZ = Math.sin(tSec * 7.2) * 0.12;
+    scaleX = 1 - jump * 0.06;
+    scaleY = 1 + jump * 0.08;
+  } else if (state === "cast") {
+    bobY = 0.08 + Math.sin(tSec * 14) * 0.04;
+    tiltZ = -0.07 * flipX;
+    scaleX = 1.06;
+    scaleY = 0.96;
+  } else if (state === "help") {
+    const panic = Math.abs(Math.sin(tSec * 6));
+    bobY = panic * 0.16;
+    tiltZ = Math.sin(tSec * 10) * 0.08;
+  } else if (state === "guide") {
+    bobY = Math.sin(tSec * 2.5) * 0.035;
+    tiltZ = Math.sin(tSec * 2.2) * 0.03;
+  } else {
+    const breath = Math.sin(tSec * 2.6);
+    bobY = rig.role === "minion" ? 0.14 + Math.sin(tSec * 3.1) * 0.1 : breath * 0.02;
+    tiltZ = rig.role === "minion" ? Math.sin(tSec * 2.4) * 0.055 : 0;
+    scaleX = 1 + breath * 0.014;
+    scaleY = 1 - breath * 0.012;
+  }
+
+  rig.cardPivot.position.y = bobY;
+  rig.cardPivot.rotation.z = tiltZ;
+  rig.cardMesh.scale.set(flipX * scaleX, scaleY, 1);
+
+  const shadowScale = Math.max(0.68, 1 - bobY * 0.55);
+  rig.contactShadow.scale.set(shadowScale, shadowScale, 1);
+
+  if (rig.lanternLight) {
+    if (rig.role === "hero") {
+      rig.lanternLight.intensity = 1.4 + Math.sin(tSec * 7.5) * 0.25;
+    } else if (rig.role === "minion") {
+      rig.lanternLight.intensity = 0.85 + Math.sin(tSec * 4.8) * 0.3;
+    }
+  }
 }
 
 export function buildArticulatedCharacter(opts: {
@@ -449,6 +617,9 @@ export function buildInteractiveNode3D(
     flameMat?: THREE.ShaderMaterial;
     portalMat?: THREE.ShaderMaterial;
     cageMat?: THREE.ShaderMaterial;
+    seniorTex?: THREE.Texture | null;
+    trappedTex?: THREE.Texture | null;
+    minionTex?: THREE.Texture | null;
   }
 ): BuiltNode3D {
   const grp = new THREE.Group();
@@ -457,6 +628,7 @@ export function buildInteractiveNode3D(
   let cageMesh: THREE.Mesh | undefined;
   let minionTentacles: MinionTentacleChain[] | undefined;
   let npcRig: ArticulatedCharacterRig | undefined;
+  let npcStandee: Hd2dStandeeRig | undefined;
   let radarMesh: THREE.Object3D | undefined;
   let flameMesh: THREE.Mesh | undefined;
 
@@ -515,15 +687,26 @@ export function buildInteractiveNode3D(
     paper2.position.set(0.45, 1.45, -0.22);
     grp.add(postL, postR, board, roof, paper1, paper2);
 
-    npcRig = buildArticulatedCharacter({
-      coatColor: 0x1e3a5f,
-      accentColor: 0xfbbf24,
-      hairColor: 0x292524,
-      role: "senior",
-    });
-    npcRig.group.position.set(1.5, 0, 0.45);
-    npcRig.group.rotation.y = -0.45;
-    grp.add(npcRig.group);
+    if (shaderMaterials?.seniorTex) {
+      npcStandee = buildHd2dStandee({
+        texture: shaderMaterials.seniorTex,
+        width: 1.55,
+        height: 2.35,
+        role: "senior",
+      });
+      npcStandee.group.position.set(1.55, 0, 0.55);
+      grp.add(npcStandee.group);
+    } else {
+      npcRig = buildArticulatedCharacter({
+        coatColor: 0x1e3a5f,
+        accentColor: 0xfbbf24,
+        hairColor: 0x292524,
+        role: "senior",
+      });
+      npcRig.group.position.set(1.5, 0, 0.45);
+      npcRig.group.rotation.y = -0.45;
+      grp.add(npcRig.group);
+    }
     accentMesh = roof;
     labelY = 3.45;
   } else if (nodeId === "entryAltar") {
@@ -601,40 +784,56 @@ export function buildInteractiveNode3D(
   } else if (nodeId === "entityQuiz1" || nodeId === "entityQuiz2") {
     // Eerie Multi-Limb Mini Anomaly Minion (기괴한 아종 개체)
     const minionCore = new THREE.Group();
-    minionCore.position.y = 1.75;
+    minionCore.position.y = 1.65;
 
-    const coreBody = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.55, 0),
-      new THREE.MeshStandardMaterial({
-        color: 0x1c1917,
-        emissive: 0xdc2626,
-        emissiveIntensity: 1.4,
-        roughness: 0.3,
-      })
-    );
-    minionCore.add(coreBody);
+    let coreBody: THREE.Object3D;
+    if (shaderMaterials?.minionTex) {
+      npcStandee = buildHd2dStandee({
+        texture: shaderMaterials.minionTex,
+        width: 2.2,
+        height: 2.55,
+        role: "minion",
+      });
+      npcStandee.group.position.set(0, 0.08, 0.1);
+      grp.add(npcStandee.group);
+      coreBody = npcStandee.cardMesh;
+    } else {
+      const dodeca = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.55, 0),
+        new THREE.MeshStandardMaterial({
+          color: 0x1c1917,
+          emissive: 0xdc2626,
+          emissiveIntensity: 1.4,
+          roughness: 0.3,
+        })
+      );
+      minionCore.add(dodeca);
 
-    const eyeMat = new THREE.MeshStandardMaterial({
-      color: 0xfef08a,
-      emissive: 0xef4444,
-      emissiveIntensity: 1.9,
-    });
-    [-0.22, 0.22].forEach((ex) => {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), eyeMat);
-      eye.position.set(ex, 0.16, 0.48);
-      minionCore.add(eye);
-    });
+      const eyeMat = new THREE.MeshStandardMaterial({
+        color: 0xfef08a,
+        emissive: 0xef4444,
+        emissiveIntensity: 1.9,
+      });
+      [-0.22, 0.22].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), eyeMat);
+        eye.position.set(ex, 0.16, 0.48);
+        minionCore.add(eye);
+      });
+      coreBody = dodeca;
+    }
 
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.95, 0.045, 8, 24),
+      new THREE.TorusGeometry(1.05, 0.045, 8, 24),
       new THREE.MeshStandardMaterial({
         color: 0xf87171,
         emissive: 0xdc2626,
         emissiveIntensity: 1.45,
       })
     );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = -1.45;
     minionCore.add(ring);
-    spinnerMeshes.push(ring, coreBody);
+    spinnerMeshes.push(ring);
 
     // 4 writhing miniature ink tentacles
     const tMat = new THREE.MeshStandardMaterial({
@@ -747,13 +946,23 @@ export function buildInteractiveNode3D(
     labelColor = "#0f766e";
   } else if (nodeId === "rescue1" || nodeId === "rescue2") {
     // Articulated Waving Trapped NPC inside Hexagonal Energy Prism
-    npcRig = buildArticulatedCharacter({
-      coatColor: 0x475569,
-      accentColor: 0xfef08a,
-      hairColor: 0x1c1917,
-      role: "trapped",
-    });
-    grp.add(npcRig.group);
+    if (shaderMaterials?.trappedTex) {
+      npcStandee = buildHd2dStandee({
+        texture: shaderMaterials.trappedTex,
+        width: 1.45,
+        height: 2.2,
+        role: "trapped",
+      });
+      grp.add(npcStandee.group);
+    } else {
+      npcRig = buildArticulatedCharacter({
+        coatColor: 0x475569,
+        accentColor: 0xfef08a,
+        hairColor: 0x1c1917,
+        role: "trapped",
+      });
+      grp.add(npcRig.group);
+    }
     cageMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(1.3, 1.3, 2.8, 6, 1, true),
       shaderMaterials?.cageMat ??
@@ -835,6 +1044,7 @@ export function buildInteractiveNode3D(
     spinnerMeshes,
     minionTentacles,
     npcRig,
+    npcStandee,
     radarMesh,
     flameMesh,
     labelSprite,

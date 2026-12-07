@@ -154,7 +154,7 @@ export function FieldClueInspectorModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div className="fixed inset-0 z-[70] bg-stone-950/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
       <div className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl border-2 border-teal-600/40 bg-white p-5 sm:p-6 space-y-4 shadow-xl">
         <div className="flex items-start justify-between gap-3 border-b border-stone-200 pb-3">
           <div className="space-y-0.5">
@@ -296,7 +296,7 @@ export function TextbookStudyDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div className="fixed inset-0 z-[70] bg-stone-950/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
       <div className="w-full max-w-3xl max-h-[88vh] overflow-y-auto rounded-2xl border-2 border-[#1e3a5f]/35 bg-white p-5 sm:p-6 space-y-4 shadow-xl">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-200 pb-3">
           <div className="space-y-0.5">
