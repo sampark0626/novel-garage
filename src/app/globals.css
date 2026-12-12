@@ -127,6 +127,34 @@ body {
   display: none;
 }
 
+/* 원고지 변환실 인쇄: 인쇄 버튼을 눌렀을 때만 원고지 장들만 출력합니다. */
+.manuscript-print-root {
+  display: none;
+}
+
+@media print {
+  body.manuscript-printing {
+    background: #ffffff !important;
+  }
+  body.manuscript-printing > *:not(.manuscript-print-root) {
+    display: none !important;
+  }
+  body.manuscript-printing > .manuscript-print-root {
+    display: block;
+  }
+  .manuscript-print-page {
+    break-after: page;
+    page-break-after: always;
+    overflow: hidden;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .manuscript-print-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}
+
 @media print {
   .print-hide-protected {
     display: none !important;

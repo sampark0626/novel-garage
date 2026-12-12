@@ -6,6 +6,7 @@ import {
   BookOpen,
   Camera,
   Eye,
+  Grid3x3,
   Lightbulb,
   Palette,
   PenLine,
@@ -270,6 +271,33 @@ export function HomeDashboardClient() {
               </Link>
             </div>
           </div>
+
+          <Link
+            href="/manuscript"
+            className="group sm:col-span-2 lg:col-span-3 rounded-2xl border border-stone-200 bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-[#1e3a5f]/50 transition-colors duration-200"
+          >
+            <div className="flex items-start gap-3.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1e3a5f] text-white">
+                <Grid3x3 className="h-4.5 w-4.5" />
+              </span>
+              <div>
+                <p className="text-[13px] font-semibold text-stone-500">
+                  문학상 · 공모전 준비
+                </p>
+                <h3 className="text-base font-bold text-stone-900 group-hover:text-[#1e3a5f] transition-colors">
+                  원고지 변환실
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-stone-600">
+                  응모할 글을 원고지 쓰는 법에 맞춰 옮기고, 200자·400자 원고지
+                  몇 매인지 미리 확인한 뒤 인쇄하거나 PDF로 저장합니다.
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1 text-[13px] font-semibold text-[#1e3a5f]">
+              <span>원고지로 바꾸기</span>
+              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+            </div>
+          </Link>
         </div>
       </section>
 

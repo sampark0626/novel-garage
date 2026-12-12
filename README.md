@@ -28,12 +28,14 @@ novel-garage/
     │   ├── (studio)/             # 작가 전용 작업실 (사이드바 포함)
     │   │   ├── page.tsx          # 홈 (소개, 5개 창작 서랍, 최근 기록)
     │   │   ├── novel/            # 장편 책장, 작품 생성, 회차 관리, PC 2분할 집필실
+    │   │   ├── manuscript/       # 원고지 변환실 (공모전 응모용 원고지 미리보기·매수 계산·인쇄)
     │   │   └── [category]/       # 나머지 4개 카테고리 목록 / 새 기록 / 상세 화면 (기존 /memo는 /idea로 이동)
     │   ├── read/                 # 친구 공유 전용 독자 뷰어 (작업실 메뉴 제외)
     │   │   └── [slug]/           # 작품 표지·목차 및 회차 읽기 페이지
     │   └── api/                  # novels, entries, images API 라우트 스텁
     ├── components/
     │   ├── ui/                   # shadcn/ui 기본 컴포넌트
+    │   ├── manuscript/           # 원고지 시트(SVG)·뷰어·분량 요약 컴포넌트
     │   └── GarageNav.tsx         # 데스크톱 사이드바 / 모바일 상단 네비게이션
     ├── db/
     │   ├── schema.ts             # novels, entries, images 테이블 정의
@@ -41,6 +43,7 @@ novel-garage/
     └── lib/
         ├── categories.ts         # 5개 카테고리 메타 정보
         ├── blobs.ts              # Netlify Blobs 이미지 스토어 헬퍼
+        ├── manuscript.ts         # 원고지 쓰는 법에 따른 칸 배치·매수 계산 엔진
         └── utils.ts              # cn() 등 공통 유틸리티
 ```
 

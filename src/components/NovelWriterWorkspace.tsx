@@ -6,6 +6,7 @@ import {
   BookOpen,
   CheckCircle2,
   Eye,
+  Grid3x3,
   Loader2,
   PanelRightClose,
   PanelRightOpen,
@@ -20,7 +21,10 @@ import {
   ZoomIn,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { ManuscriptSummary } from "@/components/manuscript/ManuscriptSummary";
+import { ManuscriptViewer } from "@/components/manuscript/ManuscriptViewer";
+import { SegmentedControl } from "@/components/manuscript/SegmentedControl";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -35,6 +39,13 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { getCategoryBySlug } from "@/lib/categories";
+import {
+  getPageCount,
+  layoutManuscript,
+  MANUSCRIPT_FORMATS,
+  type ManuscriptFormatId,
+} from "@/lib/manuscript";
+import { stashManuscriptImport } from "@/lib/manuscript-handoff";
 import { getImageUrl, type EntryDTO, type NovelDTO } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -117,7 +128,11 @@ export function NovelWriterWorkspace({
   const [penNameInput, setPenNameInput] = useState("");
   const [savingPenName, setSavingPenName] = useState(false);
 
-  const [mode, setMode] = useState<"write" | "preview">("write");
+  const [mode, setMode] = useState<"write" | "preview" | "manuscript">(
+    "write"
+  );
+  const [manuscriptFormat, setManuscriptFormat] =
+    useState<ManuscriptFormatId>("200");
   const [focusMode, setFocusMode] = useState(false);
   const [activeTab, setActiveTab] = useState<DrawerTab>("all");
   const [drawerQuery, setDrawerQuery] = useState("");
@@ -275,6 +290,30 @@ export function NovelWriterWorkspace({
     () => content.replace(/\s+/g, "").length,
     [content]
   );
+
+  const deferredContent = useDeferredValue(content);
+  const manuscriptLayout = useMemo(
+    () =>
+      layoutManuscript({
+        title,
+        author: novel?.authorName ?? "",
+        body: deferredContent,
+      }),
+    [title, novel?.authorName, deferredContent]
+  );
+  const manuscriptPages200 = getPageCount(
+    manuscriptLayout,
+    MANUSCRIPT_FORMATS["200"]
+  ).pages;
+
+  function sendToManuscriptStudio() {
+    stashManuscriptImport({
+      title: title.trim(),
+      author: novel?.authorName ?? null,
+      body: content,
+      label: `${displayNovelTitle} ${displayEpisodeNumber}화`,
+    });
+  }
 
   const filteredNotes = useMemo(() => {
     if (activeTab === "prev") return [];
@@ -580,7 +619,7 @@ export function NovelWriterWorkspace({
   return (
     <div className="space-y-5">
       <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <Badge className="bg-slate-900 text-white font-semibold">
               ✍️ 소설 집필실
@@ -613,6 +652,19 @@ export function NovelWriterWorkspace({
               </strong>{" "}
               (공백 제외 {charCountNoSpaces.toLocaleString()}자)
             </span>
+            <span className="text-slate-300">|</span>
+            <button
+              type="button"
+              onClick={() => setMode("manuscript")}
+              title="원고지 탭에서 미리보기"
+              className="hover:text-[#1e3a5f] transition-colors"
+            >
+              원고지{" "}
+              <strong className="text-slate-900 tabular-nums">
+                {manuscriptPages200.toLocaleString()}매
+              </strong>{" "}
+              (200자 기준)
+            </button>
             <span className="text-slate-300">|</span>
             {editingPenName ? (
               <form
@@ -676,7 +728,7 @@ export function NovelWriterWorkspace({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 xl:shrink-0">
           <div className="inline-flex rounded-xl bg-stone-100 p-1">
             <button
               type="button"
@@ -703,6 +755,19 @@ export function NovelWriterWorkspace({
             >
               <Eye className="h-3.5 w-3.5" />
               <span>독자 미리보기</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("manuscript")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                mode === "manuscript"
+                  ? "bg-white text-[#1e3a5f] shadow-xs"
+                  : "text-stone-500 hover:text-stone-900"
+              )}
+            >
+              <Grid3x3 className="h-3.5 w-3.5" />
+              <span>원고지</span>
             </button>
           </div>
 
@@ -961,6 +1026,58 @@ export function NovelWriterWorkspace({
                   />
                 </div>
               </>
+            ) : mode === "manuscript" ? (
+              <div className="space-y-4">
+                <div className="flex flex-col gap-3 border-b border-stone-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#1e3a5f]">
+                      {displayNovelTitle} · 제 {displayEpisodeNumber}화
+                      (원고지 미리보기)
+                    </p>
+                    <h2 className="mt-1 font-serif text-2xl font-bold text-stone-900">
+                      원고지로 몇 매일까?
+                    </h2>
+                    <p className="mt-1 text-[13px] text-stone-500">
+                      공모전에 낼 때처럼 원고지 쓰는 법에 맞춰 한 칸씩 옮겨 본
+                      모습입니다.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <SegmentedControl
+                      ariaLabel="원고지 종류"
+                      value={manuscriptFormat}
+                      onChange={setManuscriptFormat}
+                      options={[
+                        { value: "200", label: "200자" },
+                        { value: "400", label: "400자" },
+                      ]}
+                    />
+                    <Link
+                      href="/manuscript"
+                      onClick={sendToManuscriptStudio}
+                      className={cn(
+                        buttonVariants({ size: "sm" }),
+                        "h-9 rounded-xl bg-[#1e3a5f] px-3 text-xs font-semibold text-white hover:bg-[#162c49]"
+                      )}
+                    >
+                      <Grid3x3 className="h-3.5 w-3.5" />
+                      <span>원고지 변환실에서 설정·인쇄</span>
+                    </Link>
+                  </div>
+                </div>
+
+                <ManuscriptSummary
+                  layout={manuscriptLayout}
+                  formatId={manuscriptFormat}
+                />
+                <ManuscriptViewer
+                  lines={manuscriptLayout.lines}
+                  format={MANUSCRIPT_FORMATS[manuscriptFormat]}
+                  ink="navy"
+                  typeface="serif"
+                  footerTitle={title.trim() || undefined}
+                />
+              </div>
             ) : (
               <div className="space-y-6">
                 <div className="flex items-center justify-between border-b border-stone-200 pb-4">

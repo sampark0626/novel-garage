@@ -11,6 +11,7 @@
 ## 2. 라우트 구조 & 레이아웃 분리
 - **`src/app/(studio)/`**: 작가 전용 창작 작업실입니다. 좌측 데스크톱 사이드바 / 모바일 상단 네비게이션이 포함됩니다.
   - **`/novel` (`/novel`, `/novel/new`, `/novel/[slug]`, `/novel/[slug]/write`)**: 장편 시리즈 소설 전용 라우트입니다. `/novel/[slug]/write`는 **PC 2분할 집필실**(좌측 장편 에디터 + 우측 창고 참고 서랍: 전체·아이디어·메모·로케 사진·독후감·웹툰 연습·이전 화 조회/본문 불러오기) 구조를 유지하세요.
+  - **`/manuscript`**: 문학상·공모전 응모용 **원고지 변환실**입니다. 원고지 칸 배치·매수 계산은 `src/lib/manuscript.ts`(순수 함수)가 단일 출처이고, 화면 컴포넌트는 `src/components/manuscript/`에 있습니다. 집필실(`/novel/[slug]/write`)의 `원고지` 탭과 헤더의 매수 표시도 같은 엔진을 씁니다.
   - **`/[category]`**: `novel`을 제외한 나머지 4개 카테고리(`idea`, `location`, `webtoon`, `review`)만 처리합니다. (기존 `/memo` 경로는 `/idea`로 리다이렉트되며, `GET /api/entries?category=idea`는 과거 `"memo"` 기록도 함께 조회합니다.)
 - **`src/app/read/` (`/read/[slug]`, `/read/[slug]/[episode]`)**: 친구에게 링크로 공유하는 **독자 전용 서재**입니다.
   - 작업실 사이드바(메모·아이디어·웹툰 연습 등 개인 메뉴)는 절대 렌더링하지 않습니다.

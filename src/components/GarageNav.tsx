@@ -5,6 +5,7 @@ import {
   Compass,
   Feather,
   GraduationCap,
+  Grid3x3,
   Home,
   PenLine,
   Users,
@@ -89,6 +90,23 @@ export function GarageSidebar() {
             </Link>
           );
         })}
+
+        <div className="pt-4 pb-1.5 px-3 text-[13px] font-semibold text-stone-400">
+          공모전 준비
+        </div>
+
+        <Link
+          href="/manuscript"
+          className={cn(
+            "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-150",
+            pathname === "/manuscript"
+              ? "bg-[#ebf0f5] text-[#1e3a5f] font-semibold"
+              : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
+          )}
+        >
+          <Grid3x3 className="h-4 w-4 shrink-0" />
+          <span>원고지 변환실</span>
+        </Link>
 
         <div className="pt-4 pb-1.5 px-3 text-[13px] font-semibold text-stone-400">
           아지트 · 독자 · 관리
@@ -227,6 +245,17 @@ export function GarageMobileHeader() {
             </Link>
           );
         })}
+        <Link
+          href="/manuscript"
+          className={cn(
+            "shrink-0 inline-flex items-center min-h-9 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
+            pathname === "/manuscript"
+              ? "bg-[#1e3a5f] text-white"
+              : "bg-stone-100 text-stone-700"
+          )}
+        >
+          📝 원고지 변환
+        </Link>
         <Link
           href="/read"
           className={cn(
