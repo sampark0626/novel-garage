@@ -1027,9 +1027,10 @@ export function NovelWriterWorkspace({
                 </div>
               </>
             ) : mode === "manuscript" ? (
-              <div className="space-y-4">
-                <div className="flex flex-col gap-3 border-b border-stone-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
-                  <div>
+              <div className="@container space-y-4">
+                {/* 참고 서랍이 열리면 에디터 열이 좁아지므로 화면 폭이 아니라 열 폭 기준으로 배치합니다. */}
+                <div className="flex flex-col gap-3 border-b border-stone-200 pb-4 @xl:flex-row @xl:items-end @xl:justify-between">
+                  <div className="min-w-0">
                     <p className="text-xs font-semibold text-[#1e3a5f]">
                       {displayNovelTitle} · 제 {displayEpisodeNumber}화
                       (원고지 미리보기)
